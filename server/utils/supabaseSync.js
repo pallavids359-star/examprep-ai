@@ -228,7 +228,7 @@ const applyBatch = async (source, rows, ctx) => {
             };
             if (have.has(t.key)) {
                 // Questions edited in GenPrep keep the edit
-                ops.push({ updateOne: { filter: { "external.source": source.name, "external.id": t.key, "external.editedAt": { $exists: false } }, update } });
+                ops.push({ updateOne: { filter: { "external.source": source.name, "external.id": t.key, "external.editedAt": { $exists: false }, removedAt: { $exists: false } }, update } });
                 continue;
             }
             const adoptedId = await ctx.adopt(t.data);

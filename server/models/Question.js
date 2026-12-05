@@ -84,6 +84,9 @@ const questionSchema = new mongoose.Schema(
             enum: ["draft", "published", "archived"],
             default: "draft",
         },
+        // Removed by the admin (e.g. full marks given for a wrong question): stays archived, the nightly sync never brings it back
+        removedAt: { type: Date },
+        removedReason: { type: String, default: "" },
 
         // Set only for questions copied from a Supabase database (see utils/supabaseSync.js).
         // source = the database's name, id = the row's id in that database.

@@ -35,8 +35,8 @@ export default function ReportedQuestions() {
   const accept = async (g) => {
     const n = g.affectedStudents ?? 0;
     const ok = await askConfirm(
-      `${plural(n, "student")} got this question. All of them will get full marks for it, whatever they answered, and their results and ranks will be updated. This cannot be undone.`,
-      { title: "Give full marks for this question?", confirmText: "Give full marks", danger: false }
+      `${plural(n, "student")} got this question. All of them will get full marks for it, whatever they answered, and their results and ranks will be updated.\n\nThe question is then removed from the question bank, so no new test, assignment or practice will get it. This cannot be undone.`,
+      { title: "Give full marks and remove this question?", confirmText: "Give full marks & remove", danger: true }
     );
     if (!ok) return;
     setBusy(g.questionId);
@@ -94,9 +94,9 @@ export default function ReportedQuestions() {
         ))}
       </div>
 
-      {status === "accepted" && data?.some((g) => !g.fixed) && (
+      {status === "accepted" && data?.some((g) => !g.fixed && !g.removed) && (
         <div className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
-          <b>{plural(data.filter((g) => !g.fixed).length, "question")} not fixed yet</b>
+          <b>{plural(data.filter((g) => !g.fixed && !g.removed).length, "question")} not fixed yet</b>
         </div>
       )}
       {error && <div className="mt-5 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
@@ -121,7 +121,11 @@ export default function ReportedQuestions() {
                   {[q?.subjectId?.name, q?.chapterId?.name].filter(Boolean).join(" · ")}
                   {q?.difficulty ? ` · ${q.difficulty}` : ""}
                 </span>
-                {g.fixed ? (
+                {g.removed ? (
+                  <span title="Taken out of the question bank after full marks were given" className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700 ring-1 ring-slate-200">
+                    🗑 Removed from question bank{g.removed.at ? ` · ${fmt(g.removed.at)}` : ""}
+                  </span>
+                ) : g.fixed ? (
                   <span title={`Saved in the question editor after it was reported`} className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200">
                     ✓ Fixed · {fmt(g.fixed.at)}{g.fixed.by ? ` by ${g.fixed.by}` : ""}{g.fixed.supabase ? " · also in Supabase" : ""}
                   </span>
@@ -191,7 +195,7 @@ export default function ReportedQuestions() {
                     {g.reviewedAt ? ` · ${fmt(g.reviewedAt)}` : ""}
                   </span>
                 )}
-                {q && (
+                {q && !g.removed && (
                   <Link to={`/admin/questions/${g.questionId}?back=/admin/reported`} className="ml-auto text-sm font-semibold text-[#9a7a2c] hover:underline">
                     Edit question →
                   </Link>

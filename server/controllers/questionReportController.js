@@ -3,6 +3,8 @@ const mongoose = require("mongoose");
 const QuestionReport = require("../models/QuestionReport");
 const TestAttempt = require("../models/TestAttempt");
 const Question = require("../models/Question");
+const Test = require("../models/Test");
+const Assignment = require("../models/Assignment");
 const { giveFullMarks, countAffected } = require("../utils/questionBonus");
 
 const isValidId = (id) => mongoose.isValidObjectId(id);
@@ -102,7 +104,7 @@ const listReports = async (req, res) => {
 
         const qIds = [...new Set(reports.map((r) => String(r.questionId)))];
         const questions = await Question.find({ _id: { $in: qIds } })
-            .select("+correctOptionIds +numericalAnswer text type images options explanation difficulty chapterId subjectId contentEditedAt updatedBy version external.pushedAt")
+            .select("+correctOptionIds +numericalAnswer text type images options explanation difficulty chapterId subjectId contentEditedAt updatedBy version external.pushedAt status removedAt")
             .populate("updatedBy", "name")
             .populate("chapterId", "name")
             .populate("subjectId", "name")
@@ -130,6 +132,7 @@ const listReports = async (req, res) => {
         for (const g of groups.values()) {
             const q = g.question;
             const at = q?.contentEditedAt;
+            g.removed = q?.status === "archived" ? { at: q.removedAt || g.reviewedAt } : null;
             g.fixed = at && new Date(at) > new Date(g.first) ? { at, by: q.updatedBy?.name || "", supabase: Boolean(q.external?.pushedAt && new Date(q.external.pushedAt) >= new Date(g.first)) } : null;
         }
         const list = [...groups.values()].sort((a, b) => (status === "accepted" ? Boolean(a.fixed) - Boolean(b.fixed) : 0) || b.reports.length - a.reports.length || new Date(b.latest) - new Date(a.latest));
@@ -152,7 +155,25 @@ const acceptReport = async (req, res) => {
 
         const result = await giveFullMarks(questionId);
         await QuestionReport.updateMany({ questionId, status: "open" }, { $set: { status: "accepted", reviewedBy: req.user._id, reviewedAt: new Date() } });
-        res.json({ message: `Full marks given to ${result.students} student${result.students === 1 ? "" : "s"}`, ...result });
+        // The question was wrong: take it out of the question bank so no new test, assignment or practice gets it.
+        // (Archived, not erased, so past results can still show it.)
+        await Question.updateOne({ _id: questionId }, { $set: { status: "archived", removedAt: new Date(), removedReason: "Full marks given: reported as wrong" } });
+        // Also take it off papers nobody has started yet (tests already written keep it, so their results stay right)
+        const qid = new mongoose.Types.ObjectId(questionId);
+        let papers = 0;
+        const tests = await Test.find({ $or: [{ questionIds: qid }, { "sections.questionIds": qid }] }).select("_id").lean();
+        for (const t of tests) {
+            if (await TestAttempt.exists({ testId: t._id })) continue;
+            await Test.updateOne({ _id: t._id }, { $pull: { questionIds: qid, "sections.$[].questionIds": qid } });
+            papers++;
+        }
+        const assignments = await Assignment.find({ questionIds: qid }).select("_id questionIds").lean();
+        for (const a of assignments) {
+            if (a.questionIds.length <= 1 || (await TestAttempt.exists({ assignmentId: a._id }))) continue;
+            await Assignment.updateOne({ _id: a._id }, { $pull: { questionIds: qid } });
+            papers++;
+        }
+        res.json({ message: `Full marks given to ${result.students} student${result.students === 1 ? "" : "s"} · question removed from the question bank${papers ? ` and ${papers} unstarted paper${papers === 1 ? "" : "s"}` : ""}`, ...result, removed: true, papers });
     } catch (error) {
         fail(res, error, "acceptReport");
     }
