@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /lecturer
+Disallow: /api
+
+Sitemap: https://www.genprep.online/sitemap.xml
