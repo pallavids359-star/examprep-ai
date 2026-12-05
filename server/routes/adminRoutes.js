@@ -55,6 +55,7 @@ router.get("/students/:id/live-results", attempts.studentLiveResults);
 router.get("/attempts/:id/report", require("../controllers/reportController").adminReport);
 router.get("/attempts/:id", attempts.getAttemptDetail);
 router.put("/students/:id/status", admin.setStudentStatus);
+router.put("/students/:id/password", admin.setStudentPassword);
 
 const { questionBreakdown } = require("../controllers/questionStatsController");
 router.get("/stats/questions", questionBreakdown);

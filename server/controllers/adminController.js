@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const bcrypt = require("bcryptjs");
 const Subject = require("../models/Subject");
 const Chapter = require("../models/Chapter");
 const Topic = require("../models/Topic");
@@ -202,6 +203,21 @@ const setStudentStatus = handle("setStudentStatus", async (req, res) => {
     res.json({ message: `Student ${status === "active" ? "activated" : "suspended"}`, student });
 });
 
+// PUT /api/admin/students/:id/password   { password }
+// For a student who forgot the password and can't get the email code (e.g. wrong email). Logs them out everywhere.
+const setStudentPassword = handle("setStudentPassword", async (req, res) => {
+    if (!isValidId(req.params.id)) throw userError("Invalid student id");
+    const password = String(req.body.password || "");
+    if (password.length < 6) throw userError("The new password must be at least 6 characters");
+    if (password.length > 72) throw userError("The new password is too long");
+    const student = await User.findOne({ _id: req.params.id, role: "student" });
+    if (!student) throw userError("Student not found", 404);
+    student.passwordHash = await bcrypt.hash(password, 10);
+    student.passwordChangedAt = new Date(); // old logins stop working
+    await student.save();
+    res.json({ message: `New password set for ${student.name}. Give it to them; they can change it in Profile.` });
+});
+
 // GET /api/admin/overview   (numbers for the admin home page)
 const getOverview = handle("getOverview", async (req, res) => {
     const startOfToday = new Date();
@@ -226,5 +242,6 @@ module.exports = {
     getStudent,
     getStudentHistory,
     setStudentStatus,
+    setStudentPassword,
     getOverview,
 };

@@ -7,6 +7,7 @@ import LiveResultsBrowser from "../../components/LiveResultsBrowser";
 import { fmtDateTime, fmtDuration } from "../../components/liveHelpers";
 import { useReportPrinter } from "../../components/ReportPrinter";
 import Loading from "../../components/Loading";
+import { toast } from "../../components/Toaster";
 
 
 // Admin view of one student: details plus the same Analytics the student sees
@@ -59,11 +60,79 @@ export default function StudentDetail() {
                             {student.section ? ` · Section ${student.section}` : ""}
                         </p>
                     )}
+                    <ResetPassword id={id} name={student.name} email={student.email} />
                     <StudentResults id={id} name={student.name} />
 
                 </>
             )}
         </AdminLayout>
+    );
+}
+
+// Forgot password and the email code doesn't reach them (wrong or fake email)? The admin sets a new one here.
+function ResetPassword({ id, name, email }) {
+    const [open, setOpen] = useState(false);
+    const [pw, setPw] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [done, setDone] = useState("");
+    const make = () => setPw(`Gen${Math.floor(100000 + Math.random() * 900000)}`);
+    const save = async () => {
+        if (pw.length < 6) return toast("At least 6 characters", "error");
+        setBusy(true);
+        try {
+            await api.put(`/admin/students/${id}/password`, { password: pw });
+            setDone(pw);
+            toast(`New password set for ${name}`);
+        } catch (err) {
+            toast(getErrorMessage(err), "error");
+        } finally {
+            setBusy(false);
+        }
+    };
+    if (!open)
+        return (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-5 py-4 ring-1 ring-[#efe6d2]">
+                <p className="text-sm text-slate-600">
+                    <b className="text-slate-900">Forgot password?</b> Students can reset it themselves with <b>Forgot password?</b> on the login page (a code goes to {email}). If that email is wrong, set a new one here.
+                </p>
+                <button type="button" onClick={() => { setOpen(true); make(); }} className="gp-ghost-btn px-4 py-2 text-sm font-semibold">
+                    🔑 Set a new password
+                </button>
+            </div>
+        );
+    return (
+        <div className="mt-4 rounded-2xl bg-white px-5 py-4 ring-1 ring-[#c9a24a]">
+            {done ? (
+                <div className="flex flex-wrap items-center gap-3">
+                    <p className="text-sm text-slate-700">
+                        New password for <b>{name}</b>: <code className="rounded-lg bg-[#17140f] px-2.5 py-1 font-mono text-base font-bold text-[#e5c372]">{done}</code>
+                    </p>
+                    <button type="button" onClick={() => navigator.clipboard?.writeText(done).then(() => toast("Copied"))} className="gp-ghost-btn px-3 py-1.5 text-xs font-semibold">
+                        Copy
+                    </button>
+                    <span className="text-xs text-slate-500">Give it to the student. They log in with {email} and can change it in Profile. Their other logins are signed out.</span>
+                    <button type="button" onClick={() => { setOpen(false); setDone(""); }} className="ml-auto text-sm font-semibold text-slate-500 hover:text-slate-900">
+                        Close
+                    </button>
+                </div>
+            ) : (
+                <div className="flex flex-wrap items-end gap-3">
+                    <label className="min-w-[220px] flex-1">
+                        <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">New password for {name}</span>
+                        <input value={pw} onChange={(e) => setPw(e.target.value)} className="w-full rounded-xl border border-[#e7dcc3] bg-white px-3.5 py-2.5 font-mono text-sm outline-none focus:border-[#c9a24a] focus:ring-4 focus:ring-[#e5c372]/30" />
+                    </label>
+                    <button type="button" onClick={make} className="gp-ghost-btn px-4 py-2.5 text-sm font-semibold">
+                        ↻ New one
+                    </button>
+                    <button type="button" disabled={busy} onClick={save} className="gp-btn gp-btn-dark px-5 py-2.5 text-sm disabled:opacity-60">
+                        {busy ? "Saving…" : "Save password"}
+                    </button>
+                    <button type="button" onClick={() => setOpen(false)} className="px-2 py-2.5 text-sm font-semibold text-slate-500 hover:text-slate-900">
+                        Cancel
+                    </button>
+                </div>
+            )}
+        </div>
     );
 }
 
