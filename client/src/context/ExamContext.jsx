@@ -1,6 +1,9 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import api from "../api/axios";
 
+// Remembers (per user) that the exam was chosen on the Welcome page, so it is asked only once
+export const choiceKey = (user) => "examChosen:" + (user?._id || user?.id || user?.email || "me");
+
 const ExamContext = createContext(null);
 
 // Shares the list of exams and the one the student picked, on every page

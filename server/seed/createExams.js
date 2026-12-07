@@ -2,7 +2,7 @@
 require("dotenv").config();
 require("dns").setServers(["8.8.8.8", "1.1.1.1"]);
 const mongoose = require("mongoose");
-const Exam = require("../models/Exam");
+const Exam = require("../src/models/Exam");
 
 const EXAMS = [
   { code: "NEET", name: "NEET UG" },

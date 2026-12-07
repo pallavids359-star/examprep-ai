@@ -5,35 +5,27 @@ admin, lecturer and student portals. Live at **https://www.genprep.online**.
 
 ## Folders
 
+The code is grouped **by feature** (auth, questions, live tests, assignments, results…).
+The full map, the rules, and how a request flows are in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
+
 ```
 genprep/
-├── client/                 React 19 + Vite + Tailwind 4 (the website)
-│   ├── public/             logo and icons (sw.js only removes the old app worker from browsers)
-│   └── src/
-│       ├── api/            axios instance (all calls go to /api)
-│       ├── components/     shared pieces (layouts, question cards, dialogs, wizard steps)
-│       ├── content/        text: site details, user guides
-│       ├── context/        login state (AuthContext), chosen exam (ExamContext)
-│       ├── hooks/          test timer / session, anti-cheat
-│       ├── pages/
-│       │   ├── admin/      head lecturer: questions, tests, live tests, results, people
-│       │   ├── lecturer/   assignments, picking live-test questions
-│       │   ├── student/    dashboard, tests, results, analytics, revision
-│       │   └── auth/       login, register, forgot password
-│       └── utils/          small helpers (error reports, ripple, sheets)
-├── server/                 Node + Express 5 + Mongoose (the API)
-│   ├── config/             MongoDB, Cloudinary, Supabase sources
-│   ├── controllers/        what each API route does
-│   ├── middleware/         login check, roles, security headers, rate limits, uploads
-│   ├── models/             MongoDB collections
-│   ├── routes/             URL → controller
-│   ├── utils/              scoring, live-test rules, Supabase sync, email
-│   ├── scripts/            backup / restore, manual test scripts
-│   ├── seed/               one-off admin scripts (create admin, load syllabus, fixes)
-│   └── test/               automated tests (npm test)
-├── api/index.js            runs the server as a Vercel function
-├── supabase/setup.sql      Question Bank Portal setup
-└── .github/workflows/      nightly Supabase sync, daily backup
+├── client/src/
+│   ├── App.jsx                every page address
+│   ├── api/axios.js           the one way to call the server
+│   ├── components/            shared: layout/, ui/, questions/, question-picking/
+│   ├── features/<feature>/    pages/ + components/ for each feature
+│   ├── context/ hooks/ utils/ content/ styles/
+├── server/src/
+│   ├── server.js · app.js     start the API · the Express app
+│   ├── routes.js              every API address in one place
+│   ├── modules/<feature>/     <feature>.routes.js + controllers + services
+│   ├── models/                MongoDB collections
+│   ├── middleware/ config/ shared/
+├── server/scripts · seed · test
+├── api/index.js               runs the API as a Vercel function
+├── supabase/setup.sql         Question Bank Portal setup
+└── .github/workflows/         nightly sync, daily backup, keep-awake
 ```
 
 ## Run on your computer
@@ -42,7 +34,7 @@ genprep/
 cd server
 copy .env.example .env      # then fill in the values
 npm install
-npm run dev                 # API on http://localhost:5000
+npm run dev                 # API on http://localhost:5000 (runs src/server.js)
 
 cd ../client
 npm install
@@ -53,6 +45,7 @@ npm run dev                 # website on http://localhost:5173 (calls the API th
 
 ```
 cd server && npm test       # automated tests
+cd server && npm run check  # every require() points to a real file and export
 cd client && npm run build  # the site must build without errors
 ```
 

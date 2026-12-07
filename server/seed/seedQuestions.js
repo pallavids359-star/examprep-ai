@@ -1,11 +1,11 @@
 require("dotenv").config();
 const mongoose = require("mongoose");
-const connectDB = require("../config/db");
-const Exam = require("../models/Exam");
-const Subject = require("../models/Subject");
-const Chapter = require("../models/Chapter");
-const Topic = require("../models/Topic");
-const Question = require("../models/Question");
+const connectDB = require("../src/config/db");
+const Exam = require("../src/models/Exam");
+const Subject = require("../src/models/Subject");
+const Chapter = require("../src/models/Chapter");
+const Topic = require("../src/models/Topic");
+const Question = require("../src/models/Question");
 
 const saveOptions = { upsert: true, returnDocument: "after", runValidators: true };
 

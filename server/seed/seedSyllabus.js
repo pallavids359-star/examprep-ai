@@ -1,10 +1,10 @@
 require("dotenv").config();
 const mongoose = require("mongoose");
-const connectDB = require("../config/db");
-const Exam = require("../models/Exam");
-const Subject = require("../models/Subject");
-const Chapter = require("../models/Chapter");
-const Topic = require("../models/Topic");
+const connectDB = require("../src/config/db");
+const Exam = require("../src/models/Exam");
+const Subject = require("../src/models/Subject");
+const Chapter = require("../src/models/Chapter");
+const Topic = require("../src/models/Topic");
 
 // Turns "Motion in a Straight Line" into "motion-in-a-straight-line"
 const slugify = (text) =>

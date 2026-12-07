@@ -10,9 +10,9 @@
 require("dotenv").config();
 if (!process.env.VERCEL) require("dns").setServers(["8.8.8.8", "1.1.1.1"]);
 const mongoose = require("mongoose");
-const connectDB = require("../config/db");
-const { syncAll } = require("../utils/supabaseSync");
-const { getSources } = require("../config/supabaseSources");
+const connectDB = require("../src/config/db");
+const { syncAll } = require("../src/modules/sync/supabaseSync");
+const { getSources } = require("../src/config/supabaseSources");
 
 (async () => {
     const args = process.argv.slice(2).map((a) => a.toLowerCase());

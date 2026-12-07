@@ -1,7 +1,7 @@
 // Run with:  node --test server/test/*.test.js
 const test = require("node:test");
 const assert = require("node:assert");
-const { mapRow, buildPageQuery, buildIdQuery } = require("../utils/supabaseMapper");
+const { mapRow, buildPageQuery, buildIdQuery } = require("../src/modules/sync/supabaseMapper");
 
 const TOPIC = "64b7f0c2a1b2c3d4e5f60718";
 

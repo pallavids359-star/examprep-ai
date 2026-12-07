@@ -1,11 +1,12 @@
 {
     "name": "examprep-server",
     "version": "1.0.0",
-    "main": "index.js",
+    "main": "src/server.js",
     "scripts": {
-        "dev": "nodemon index.js",
-        "start": "node index.js",
-        "test": "node --test test/*.test.js"
+        "dev": "nodemon src/server.js",
+        "start": "node src/server.js",
+        "test": "node --test test/*.test.js",
+        "check": "node scripts/check-structure.js"
     },
     "dependencies": {
         "bcryptjs": "^3.0.3",

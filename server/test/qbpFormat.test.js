@@ -1,8 +1,8 @@
 // Run with:  npm test   (from the server folder)
 const test = require("node:test");
 const assert = require("node:assert");
-const { convertQbpRow, isQbpRow, normText } = require("../utils/qbpFormat");
-const { mapRow } = require("../utils/supabaseMapper");
+const { convertQbpRow, isQbpRow, normText } = require("../src/modules/sync/qbpFormat");
+const { mapRow } = require("../src/modules/sync/supabaseMapper");
 
 const base = {
     id: "000a5e74-5c73-4892-97d2-e1c31258bbf0",

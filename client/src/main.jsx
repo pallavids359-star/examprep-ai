@@ -1,13 +1,13 @@
-import ErrorBoundary from "./components/ErrorBoundary.jsx";
-import Toaster from "./components/Toaster.jsx";
+import ErrorBoundary from "./components/ui/ErrorBoundary.jsx";
+import Toaster from "./components/ui/Toaster.jsx";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-import "./index.css";
+import "./styles/index.css";
 import App from "./App.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
-import WakeUpBanner from "./components/WakeUpBanner.jsx";
-import ConfirmDialog from "./components/ConfirmDialog.jsx";
+import WakeUpBanner from "./components/ui/WakeUpBanner.jsx";
+import ConfirmDialog from "./components/ui/ConfirmDialog.jsx";
 import { watchErrors } from "./utils/reportError";
 import { startRipples } from "./utils/ripple";
 
@@ -32,7 +32,7 @@ createRoot(document.getElementById("root")).render(
     </BrowserRouter>
   </StrictMode>
 );
-import "./fonts.css";
-import "./theme.css";
-import "./premium.css";
+import "./styles/fonts.css";
+import "./styles/theme.css";
+import "./styles/premium.css";
 import "./loader";

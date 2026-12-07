@@ -1,8 +1,8 @@
 // Run with:  npm test   (from the server folder)
 const test = require("node:test");
 const assert = require("node:assert");
-const { buildPatch } = require("../utils/supabaseEditWriter");
-const { convertQbpRow } = require("../utils/qbpFormat");
+const { buildPatch } = require("../src/modules/sync/supabaseEditWriter");
+const { convertQbpRow } = require("../src/modules/sync/qbpFormat");
 
 const row = {
     id: "000a5e74-5c73-4892-97d2-e1c31258bbf0", subject: "Physics", klass: "11", chapter: "Laws of Motion", topic: "Newton", exams: ["NEET"],

@@ -3,7 +3,7 @@
 require("dotenv").config();
 require("dns").setServers(["8.8.8.8"]);
 const mongoose = require("mongoose");
-const { formatOf } = require("../utils/questionFormat");
+const { formatOf } = require("../src/shared/questionFormat");
 
 (async () => {
     await mongoose.connect(process.env.MONGO_URI);

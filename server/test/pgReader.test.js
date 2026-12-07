@@ -1,8 +1,8 @@
 // Run with:  npm test   (from the server folder)
 const test = require("node:test");
 const assert = require("node:assert");
-const { pageSql, idsSql, cleanConnectionString } = require("../utils/pgReader");
-const { getSources } = require("../config/supabaseSources");
+const { pageSql, idsSql, cleanConnectionString } = require("../src/modules/sync/pgReader");
+const { getSources } = require("../src/config/supabaseSources");
 
 const src = { schema: "public", table: "questions", updatedColumn: "updated_at" };
 

@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { formatOf, FORMATS } = require("../utils/questionFormat");
+const { formatOf, FORMATS } = require("../src/shared/questionFormat");
 
 test("all Question Bank Portal types are known", () => {
     for (const f of ["single_correct", "assertion_reason", "statement_based", "match_following", "diagram_based", "true_false", "numerical", "multi_correct"]) assert.ok(FORMATS.includes(f), f);
