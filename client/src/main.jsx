@@ -14,10 +14,11 @@ import { startRipples } from "./utils/ripple";
 watchErrors();
 startRipples();
 
-// GenPrep is a website only: remove the old installable-app worker and its saved copies, if this browser has them
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
-  if (window.caches) caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
+// App worker: shows a friendly offline page when there is no internet (needed for the Play Store app)
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
 }
 
 createRoot(document.getElementById("root")).render(
