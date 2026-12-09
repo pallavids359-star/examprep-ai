@@ -121,8 +121,10 @@ export default function MockSetup({ exam, stream, parts, minutes, onBack, onCont
 
             {error && <div className="mt-4 rounded-lg bg-red-50 text-red-700 text-sm px-4 py-3">{error}</div>}
 
+            <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="min-w-0 space-y-4">
             {/* 1. Syllabus */}
-            <section className="mt-5 bg-white rounded-xl border border-slate-200 p-5">
+            <section className="gp-card p-5 md:p-6">
                 <h3 className="font-semibold text-slate-900">1. Syllabus</h3>
                 <div className="flex flex-wrap gap-2 mt-3">
                     <button type="button" onClick={() => setScope("full")} className={pillClass(scope === "full")}>
@@ -140,7 +142,7 @@ export default function MockSetup({ exam, stream, parts, minutes, onBack, onCont
             </section>
 
             {/* 2. Class */}
-            <section className="mt-4 bg-white rounded-xl border border-slate-200 p-5">
+            <section className="gp-card p-5 md:p-6">
                 <h3 className="font-semibold text-slate-900">2. Class</h3>
                 <div className="grid grid-cols-3 gap-2 mt-3">
                     {[
@@ -167,7 +169,7 @@ export default function MockSetup({ exam, stream, parts, minutes, onBack, onCont
 
             {/* 3. Chapters */}
             {scope === "chapters" && (
-                <section className="mt-4 bg-white rounded-xl border border-slate-200 p-5">
+                <section className="gp-card p-5 md:p-6">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <h3 className="font-semibold text-slate-900">3. Chapters</h3>
                         <span className="text-xs text-slate-500">{chosen.length} selected</span>
@@ -211,21 +213,54 @@ export default function MockSetup({ exam, stream, parts, minutes, onBack, onCont
             )}
 
             {/* Difficulty */}
-            <section className="mt-4 bg-white rounded-xl border border-slate-200 p-5">
+            <section className="gp-card p-5 md:p-6">
                 <h3 className="font-semibold text-slate-900">{scope === "chapters" ? "4" : "3"}. Difficulty</h3>
                 <div className="mt-3">
                     <DifficultyPicker value={difficulty} onChange={setDifficulty} mix={mix} onMixChange={setMix} total={maxQs} />
                 </div>
             </section>
 
-            {/* Summary */}
-            <section className="mt-4 rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-700">
-                {scope === "full" ? (
+            </div>
+
+            {/* Your test: sticks to the right on wide screens */}
+            <aside className="lg:sticky lg:top-6">
+                <div className="overflow-hidden rounded-2xl bg-[#17140f] text-white shadow-xl shadow-black/10 ring-1 ring-black/5">
+                    <div className="border-b border-white/10 px-5 py-4">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#e5c372]">Your test</p>
+                        <p className="mt-1 font-display text-lg font-bold">
+                            {exam.code}
+                            {exam.code === "KCET" ? ` (${stream})` : ""} mock test
+                        </p>
+                    </div>
+                    <dl className="space-y-2.5 px-5 py-4 text-sm">
+                        <div className="flex justify-between gap-3">
+                            <dt className="text-white/60">Syllabus</dt>
+                            <dd className="font-semibold">{scope === "full" ? "Full syllabus" : `${chosen.length} chapter${chosen.length === 1 ? "" : "s"}`}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                            <dt className="text-white/60">Class</dt>
+                            <dd className="font-semibold">{classLevel === "both" ? "1st + 2nd PUC" : classLevel === "11" ? "1st PUC" : "2nd PUC"}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                            <dt className="text-white/60">Difficulty</dt>
+                            <dd className="font-semibold capitalize">{difficulty === "equal" ? "Equal %" : difficulty === "custom" ? "Custom %" : difficulty}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                            <dt className="text-white/60">Questions</dt>
+                            <dd className="font-semibold">{scope === "full" ? totalQs : chosen.length ? `up to ${maxQs}` : "—"}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                            <dt className="text-white/60">Time</dt>
+                            <dd className="font-semibold">{scope === "full" ? `${minutes} min` : chosen.length ? `about ${estMinutes} min` : "—"}</dd>
+                        </div>
+                    </dl>
+                    <div className="border-t border-white/10 bg-white/[0.03] px-5 py-4 text-xs leading-relaxed text-white/70 [&_b]:text-white [&_li]:text-white/80">
+                        {scope === "full" ? (
                     <p>
                         <b>{totalQs} questions</b> in <b>{minutes} minutes</b>, real {exam.code} pattern.
                     </p>
                 ) : chosen.length === 0 ? (
-                    <p className="text-slate-500">Pick at least one chapter.</p>
+                    <p className="text-white/60">Pick at least one chapter.</p>
                 ) : (
                     <>
                         <p>
@@ -241,25 +276,24 @@ export default function MockSetup({ exam, stream, parts, minutes, onBack, onCont
                                 </li>
                             ))}
                         </ul>
-                        <p className="text-xs text-slate-500 mt-2">If the chosen chapters have fewer questions, you get all of them and the time is shortened to match.</p>
+                        <p className="text-xs text-white/60 mt-2">If the chosen chapters have fewer questions, you get all of them and the time is shortened to match.</p>
                     </>
                 )}
-                {["easy", "medium", "hard"].includes(difficulty) && <p className="mt-1 text-xs text-slate-500">Only {difficulty} questions.</p>}
+                {["easy", "medium", "hard"].includes(difficulty) && <p className="mt-1 text-xs text-white/60">Only {difficulty} questions.</p>}
                 {(difficulty === "equal" || difficulty === "custom") && mixValid(difficulty, mix) && (
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-white/60">
                         {difficulty === "equal" ? "34% easy · 33% medium · 33% hard" : `${mix.easy}% easy · ${mix.medium}% medium · ${mix.hard}% hard`}
                     </p>
                 )}
-            </section>
-
-            <button
-                type="button"
-                onClick={go}
-                disabled={!canGo}
-                className="mt-6 w-full rounded-lg bg-indigo-600 text-white font-semibold py-3 hover:bg-indigo-700 disabled:opacity-50"
-            >
-                Continue
-            </button>
+                    </div>
+                    <div className="px-5 pb-5">
+                        <button type="button" onClick={go} disabled={!canGo} className="gp-gold-btn w-full py-3 text-sm disabled:opacity-50">
+                            Continue →
+                        </button>
+                    </div>
+                </div>
+            </aside>
+            </div>
         </div>
     );
 }

@@ -1,4 +1,3 @@
-const mongoose = require("mongoose");
 const TestAttempt = require("../../models/TestAttempt");
 const Question = require("../../models/Question");
 const Chapter = require("../../models/Chapter");
@@ -7,7 +6,7 @@ const Exam = require("../../models/Exam");
 const { finalizeAttempt, isExpired } = require("./finalizeAttempt");
 const { STUDENT_FIELDS, buildReview, mockExtras } = require("./attemptHelpers");
 const { readMix, sampleMixed } = require("../tests/difficultyMix");
-const { isValidId } = require("../../shared/http");
+const { isValidId, toId } = require("../../shared/http");
 
 
 // POST /api/attempts/practice
@@ -20,7 +19,7 @@ const startPractice = async (req, res) => {
         const wanted = [...new Set([...asList(chapterIds), ...asList(chapterId)].map(String))].filter(isValidId).slice(0, 60);
         if (wanted.length === 0) return res.status(400).json({ message: "Choose at least one chapter" });
 
-        const chapters = await Chapter.find({ _id: { $in: wanted.map(toObjectId) } });
+        const chapters = await Chapter.find({ _id: { $in: wanted.map(toId) } });
         if (chapters.length === 0) return res.status(404).json({ message: "Chapter not found" });
         // All chapters must belong to the same exam
         const examIdOfFirst = String(chapters[0].examId);
@@ -35,7 +34,7 @@ const startPractice = async (req, res) => {
         const chapterIdSet = new Set(chapters.map((c) => String(c._id)));
         const validTopicIds = asList(topicIds).filter(isValidId);
         const topics = validTopicIds.length
-            ? await Topic.find({ _id: { $in: validTopicIds.map(toObjectId) } }).select("chapterId").lean()
+            ? await Topic.find({ _id: { $in: validTopicIds.map(toId) } }).select("chapterId").lean()
             : [];
         const topicsByChapter = new Map();
         for (const t of topics) {

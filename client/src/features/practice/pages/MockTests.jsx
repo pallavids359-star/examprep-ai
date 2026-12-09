@@ -107,7 +107,7 @@ export default function MockTests() {
                 {loading && <Loading />}
 
                 {setupFor && patternOf(setupFor.code, stream) && (
-                    <div className="mt-6 max-w-3xl">
+                    <div className="mt-6">
                         <MockSetup
                             key={`${setupFor._id}-${stream}`}
                             exam={setupFor}

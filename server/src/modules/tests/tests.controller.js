@@ -1,4 +1,3 @@
-const mongoose = require("mongoose");
 const Test = require("../../models/Test");
 const Question = require("../../models/Question");
 const Exam = require("../../models/Exam");
@@ -34,7 +33,7 @@ const buildSection = async (examId, section) => {
 
     const match = { examId: toId(examId), subjectId: subject._id, status: "published" };
     const chapterIds = (section.chapterIds || []).filter(isValidId);
-    if (chapterIds.length > 0) match.chapterId = { $in: chapterIds.map(toObjectId) };
+    if (chapterIds.length > 0) match.chapterId = { $in: chapterIds.map(toId) };
 
     const picked = await Question.aggregate([{ $match: match }, { $sample: { size: count } }, { $project: { _id: 1 } }]);
     if (picked.length < count) {
@@ -298,12 +297,12 @@ const chosenSyllabus = async (exam, chapterIds, topicIds) => {
     const wanted = [...new Set(asList(chapterIds).map(String))].filter(isValidId).slice(0, 300);
     if (wanted.length === 0) return null; // full syllabus
 
-    const chapters = await Chapter.find({ _id: { $in: wanted.map(toObjectId) }, examId: exam._id }).select("subjectId").lean();
+    const chapters = await Chapter.find({ _id: { $in: wanted.map(toId) }, examId: exam._id }).select("subjectId").lean();
     if (chapters.length === 0) throw userError("Choose at least one chapter from this exam");
 
     const chapterSet = new Set(chapters.map((c) => String(c._id)));
     const validTopics = asList(topicIds).filter(isValidId).slice(0, 1000);
-    const topics = validTopics.length ? await Topic.find({ _id: { $in: validTopics.map(toObjectId) } }).select("chapterId").lean() : [];
+    const topics = validTopics.length ? await Topic.find({ _id: { $in: validTopics.map(toId) } }).select("chapterId").lean() : [];
     const topicsByChapter = new Map();
     for (const t of topics) {
         const k = String(t.chapterId);
