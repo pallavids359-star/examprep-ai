@@ -3,21 +3,25 @@ import axios from "axios";
 // Every request goes to /api/... (forwarded to the server)
 const api = axios.create({ baseURL: "/api", timeout: 90000 });
 
-// Counts requests that are taking long, which usually means the free server is waking up
+// Two different messages:
+// - "slow": a request has taken more than 8 seconds (the server is busy, but it is awake)
+// - "waking": the server really was asleep (it answered 502/503/504 or did not answer at all)
 let slowRequests = 0;
-const announce = () => window.dispatchEvent(new CustomEvent("server-slow", { detail: slowRequests > 0 }));
+let wakingRequests = 0;
+const announce = () =>
+  window.dispatchEvent(new CustomEvent("server-slow", { detail: wakingRequests > 0 ? "waking" : slowRequests > 0 ? "slow" : null }));
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
-  // After 4 seconds without an answer, show the "waking up" message
+  // After 8 seconds without an answer, show a "still working" message
   config._slowTimer = setTimeout(() => {
     config._isSlow = true;
     slowRequests += 1;
     announce();
-  }, 4000);
+  }, 8000);
   return config;
 });
 
@@ -48,9 +52,16 @@ api.interceptors.response.use(
     if (waking && safe && error.code !== "ECONNABORTED" && navigator.onLine !== false) {
       config._retries = (config._retries || 0) + 1;
       if (config._retries <= 4) {
-        window.dispatchEvent(new CustomEvent("server-slow", { detail: true }));
+        if (config._retries === 1) wakingRequests += 1;
+        announce();
         await new Promise((r) => setTimeout(r, 3000 * config._retries)); // 3s, 6s, 9s, 12s
-        return api(config).finally(announce); // hides the banner again once settled
+        return api(config).finally(() => {
+          if (config._retries && !config._wakeDone) {
+            config._wakeDone = true;
+            wakingRequests = Math.max(0, wakingRequests - 1);
+          }
+          announce(); // hides the banner again once settled
+        });
       }
     }
     // Login no longer valid (password changed, account removed): back to the login page

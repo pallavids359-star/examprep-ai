@@ -49,6 +49,16 @@ app.get("/api/health", (req, res) => {
     });
 });
 
+// Write slow requests (over 3 seconds) to the Render logs, so we can see which pages need speeding up
+app.use("/api", (req, res, next) => {
+    const started = Date.now();
+    res.on("finish", () => {
+        const ms = Date.now() - started;
+        if (ms > 3000) console.warn(`[slow] ${req.method} ${req.originalUrl.split("?")[0]} ${res.statusCode} ${ms}ms`);
+    });
+    next();
+});
+
 // Stop early with a clear message if settings are missing
 app.use("/api", (req, res, next) => {
     if (missingEnv.length) {

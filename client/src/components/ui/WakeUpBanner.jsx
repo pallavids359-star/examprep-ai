@@ -1,9 +1,9 @@
 import { Dots } from "./Loading";
 import { useEffect, useState } from "react";
 
-// Shown while the free server is waking up (any request slower than 4 seconds)
+// "waking": the free server was asleep and is starting. "slow": a request is taking more than 8 seconds.
 export default function WakeUpBanner() {
-  const [show, setShow] = useState(false);
+  const [show, setShow] = useState(null);
 
   useEffect(() => {
     const onSlow = (event) => setShow(event.detail);
@@ -17,7 +17,11 @@ export default function WakeUpBanner() {
     <div role="status" className="fixed top-4 inset-x-0 z-50 flex justify-center px-4 pointer-events-none">
       <div className="flex items-center gap-3 rounded-xl bg-slate-900 text-white text-sm px-4 py-3 shadow-lg max-w-md">
         <Dots size="sm" className="shrink-0" />
-        <span>Waking up the server. On the free plan this can take up to a minute, so please keep this page open.</span>
+        <span>
+          {show === "waking"
+            ? "Waking up the server. This can take up to a minute, so please keep this page open."
+            : "Still working on it. This is taking a little longer than usual, please wait."}
+        </span>
       </div>
     </div>
   );
