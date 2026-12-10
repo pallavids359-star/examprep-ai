@@ -12,7 +12,10 @@ const { isValidId, sendError, toId, userError } = require("../../shared/http");
 // ADMIN: GET /api/admin/tests?examId=...
 const listTestsAdmin = async (req, res) => {
     try {
-        const filter = { status: { $ne: "archived" }, type: { $ne: "live" } }; // live tests have their own page
+        // Only GenPrep's own tests: they always have an exam and a type.
+        // (The same database also holds tests from other apps, e.g. internship aptitude tests; those are left alone.)
+        // Live tests have their own page.
+        const filter = { status: { $ne: "archived" }, examId: { $ne: null }, type: { $in: ["chapter", "subject", "full_syllabus", "pyq", "custom"] } };
         if (isValidId(req.query.examId)) filter.examId = req.query.examId;
         const tests = await Test.find(filter).sort({ createdAt: -1 }).select("-sections.questionIds").lean();
         res.json({ tests });
@@ -25,7 +28,7 @@ const listTestsAdmin = async (req, res) => {
 const deleteTest = async (req, res) => {
     try {
         if (!isValidId(req.params.id)) throw userError("Invalid test id");
-        const test = await Test.findByIdAndUpdate(req.params.id, { status: "archived" });
+        const test = await Test.findOneAndUpdate({ _id: req.params.id, examId: { $ne: null } }, { status: "archived" });
         if (!test) throw userError("Test not found", 404);
         res.json({ message: "Test deleted (archived)" });
     } catch (error) {
