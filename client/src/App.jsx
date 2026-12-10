@@ -36,6 +36,8 @@ const DraftQuestions = lazy(() => import("./features/questions/pages/DraftQuesti
 const ReportedQuestions = lazy(() => import("./features/questions/pages/ReportedQuestions"));
 const QuestionForm = lazy(() => import("./features/questions/pages/QuestionForm"));
 const ManageTests = lazy(() => import("./features/mock-tests/pages/ManageTests"));
+const MockTestForm = lazy(() => import("./features/mock-tests/pages/MockTestForm"));
+const MockTestReview = lazy(() => import("./features/mock-tests/pages/MockTestReview"));
 const ManageStudents = lazy(() => import("./features/students/pages/ManageStudents"));
 const StudentDetail = lazy(() => import("./features/students/pages/StudentDetail"));
 const AttemptDetail = lazy(() => import("./features/results/pages/AttemptDetail"));
@@ -115,6 +117,8 @@ export default function App() {
       <Route path="/admin/questions/bulk" element={adminOnly(<BulkUpload />)} />
       <Route path="/admin/questions/:id" element={adminOnly(<QuestionForm />)} />
       <Route path="/admin/tests" element={adminOnly(<ManageTests />)} />
+      <Route path="/admin/tests/new" element={adminOnly(<MockTestForm />)} />
+      <Route path="/admin/tests/:id" element={adminOnly(<MockTestReview />)} />
       <Route path="/admin/students" element={adminOnly(<ManageStudents />)} />
       <Route path="/admin/students/:id" element={adminOnly(<StudentDetail />)} />
       <Route path="/admin/attempts/:id" element={adminOnly(<AttemptDetail />)} />

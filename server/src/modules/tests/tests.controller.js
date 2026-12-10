@@ -9,87 +9,6 @@ const TestAttempt = require("../../models/TestAttempt");
 const { finalizeAttempt, isExpired } = require("../attempts/finalizeAttempt");
 const { isValidId, sendError, toId, userError } = require("../../shared/http");
 
-const TEST_TYPES = ["chapter", "subject", "full_syllabus", "pyq", "custom"];
-
-
-
-// Fills one section: the exact questions listed, or random ones by count
-const buildSection = async (examId, section) => {
-    if (!isValidId(section.subjectId)) throw userError("Each section needs a valid subjectId");
-    const subject = await Subject.findOne({ _id: section.subjectId, examId });
-    if (!subject) throw userError("A section's subject does not belong to this exam");
-
-    // Option 1: the admin chose exact questions
-    if (Array.isArray(section.questionIds) && section.questionIds.length > 0) {
-        const ids = section.questionIds.filter(isValidId);
-        const found = await Question.countDocuments({ _id: { $in: ids }, subjectId: subject._id, status: "published" });
-        if (found !== ids.length) throw userError(`Some ${subject.name} questions were not found or are not published`);
-        return { name: subject.name, subjectId: subject._id, questionIds: ids };
-    }
-
-    // Option 2: pick random published questions
-    const count = parseInt(section.count) || 0;
-    if (count < 1) throw userError(`Give a question count for ${subject.name}`);
-
-    const match = { examId: toId(examId), subjectId: subject._id, status: "published" };
-    const chapterIds = (section.chapterIds || []).filter(isValidId);
-    if (chapterIds.length > 0) match.chapterId = { $in: chapterIds.map(toId) };
-
-    const picked = await Question.aggregate([{ $match: match }, { $sample: { size: count } }, { $project: { _id: 1 } }]);
-    if (picked.length < count) {
-        throw userError(`Only ${picked.length} published ${subject.name} questions are available, but ${count} were requested`);
-    }
-    return { name: subject.name, subjectId: subject._id, questionIds: picked.map((q) => q._id) };
-};
-
-// ADMIN: POST /api/admin/tests
-// Body: { title, examId, type, durationMinutes, instructions, maxAttempts,
-//         sections: [{ subjectId, count, chapterIds? }  or  { subjectId, questionIds }] }
-const createTest = async (req, res) => {
-    try {
-        const { title, examId, type = "subject", durationMinutes, instructions = "", maxAttempts = 0, sections, status = "published" } = req.body;
-
-        if (!title || !title.trim()) throw userError("A title is required");
-        if (!isValidId(examId)) throw userError("A valid examId is required");
-        const exam = await Exam.findById(examId);
-        if (!exam) throw userError("Exam not found", 404);
-
-        const minutes = parseInt(durationMinutes);
-        if (!minutes || minutes < 1 || minutes > 360) throw userError("Duration must be between 1 and 360 minutes");
-        if (!TEST_TYPES.includes(type)) throw userError(`Type must be one of: ${TEST_TYPES.join(", ")}`);
-        if (!Array.isArray(sections) || sections.length === 0) throw userError("Add at least one section");
-
-        const built = [];
-        for (const section of sections) built.push(await buildSection(examId, section));
-
-        const totalQuestions = built.reduce((sum, s) => sum + s.questionIds.length, 0);
-        const markingScheme = {
-            correct: exam.markingScheme.correct,
-            incorrect: exam.markingScheme.incorrect,
-            unanswered: exam.markingScheme.unanswered,
-        };
-
-        const test = await Test.create({
-            title: title.trim(),
-            examId,
-            type,
-            sections: built,
-            durationMinutes: minutes,
-            markingScheme,
-            totalQuestions,
-            totalMarks: totalQuestions * markingScheme.correct,
-            instructions,
-            maxAttempts: Math.max(0, parseInt(maxAttempts) || 0),
-            status: ["draft", "published"].includes(status) ? status : "published",
-            createdBy: req.user._id,
-        });
-
-        res.status(201).json({ message: "Test created", test });
-    } catch (error) {
-        sendError(res, error, "createTest");
-    }
-};
-
 // ADMIN: GET /api/admin/tests?examId=...
 const listTestsAdmin = async (req, res) => {
     try {
@@ -456,4 +375,4 @@ const myMocks = async (req, res) => {
     }
 };
 
-module.exports = { createTest, listTestsAdmin, deleteTest, listTests, startTest, generateMock, myMocks };
+module.exports = { listTestsAdmin, deleteTest, listTests, startTest, generateMock, myMocks };

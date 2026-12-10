@@ -69,6 +69,19 @@ const testSchema = new mongoose.Schema(
             sections: [{ type: String, enum: ["A", "B", "C", "D"] }],
             publishedAt: { type: Date },
         },
+        // Admin mock tests: how the questions were chosen (same choices as an assignment)
+        settings: {
+            pickMode: { type: String, enum: ["auto", "manual"] },
+            classLevel: { type: String, enum: ["11", "12", "both"] },
+            subjectIds: [{ type: ObjectId, ref: "Subject" }],
+            chapterIds: [{ type: ObjectId, ref: "Chapter" }],
+            topicIds: [{ type: ObjectId, ref: "Topic" }],
+            perChapter: [{ chapterId: { type: ObjectId, ref: "Chapter" }, count: Number }],
+            difficulty: { mode: { type: String, enum: ["any", "equal", "custom"] }, easy: Number, medium: Number, hard: Number },
+            formats: [String],
+            formatCounts: { type: Map, of: Number },
+        },
+        publishedAt: { type: Date },
         createdBy: { type: ObjectId, ref: "User" },
         // Set when a student made this test for themselves (not shown to other students)
         ownerId: { type: ObjectId, ref: "User" },

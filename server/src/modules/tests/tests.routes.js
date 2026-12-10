@@ -1,7 +1,8 @@
 // Mock tests
 const express = require("express");
 const protect = require("../../middleware/auth");
-const { listTests, startTest, generateMock, myMocks, createTest, listTestsAdmin, deleteTest } = require("./tests.controller");
+const { listTests, startTest, generateMock, myMocks, listTestsAdmin, deleteTest } = require("./tests.controller");
+const mock = require("./mockAdmin.controller");
 
 // /api/tests/...  (students)
 const student = express.Router();
@@ -13,8 +14,18 @@ student.post("/:id/start", startTest); //   POST /api/tests/:id/start
 
 // /api/admin/tests...
 const admin = express.Router();
-admin.post("/tests", createTest);
+// Made like an assignment: choices → draft with questions → check → publish
+admin.get("/tests/options", mock.options);
+admin.get("/tests/chapters", mock.chapters);
 admin.get("/tests", listTestsAdmin);
+admin.post("/tests", mock.create);
+admin.get("/tests/:id", mock.getOne);
+admin.put("/tests/:id", mock.update);
+admin.post("/tests/:id/swap", mock.swap);
+admin.get("/tests/:id/browse", mock.browse);
+admin.post("/tests/:id/add", mock.addQuestion);
+admin.post("/tests/:id/publish", mock.publish);
+admin.post("/tests/:id/unpublish", mock.unpublish);
 admin.delete("/tests/:id", deleteTest);
 
 module.exports = { student, admin };

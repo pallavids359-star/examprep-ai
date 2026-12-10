@@ -11,8 +11,9 @@ import { FORMAT_LABELS, FORMAT_SHORT, JEE_ONLY, LEVEL_STYLE, Pill } from "../../
 
 const select = "rounded-xl border border-[#e7dcc3] bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#c9a24a] focus:ring-4 focus:ring-[#e5c372]/30";
 
-// Browse the question bank of an assignment's chapters and add questions by hand
-export default function AssignmentPicker({ id, count, selected = [], onChange, onClose }) {
+// Browse the question bank of an assignment's (or admin mock test's) chapters and add questions by hand
+// base: the paper's API address, e.g. /lecturer/assignments/<id> or /admin/tests/<id>
+export default function AssignmentPicker({ id, base = `/lecturer/assignments/${id}`, noun = "assignment", count, selected = [], onChange, onClose }) {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const [filters, setFilters] = useState({ chapterId: "", topicId: "", difficulty: "", format: "", q: "", hideAdded: false });
@@ -36,20 +37,20 @@ export default function AssignmentPicker({ id, count, selected = [], onChange, o
     let live = true;
     setError("");
     api
-      .get(`/lecturer/assignments/${id}/browse`, { params: { ...filters, hideAdded: filters.hideAdded ? "1" : "", page } })
+      .get(`${base}/browse`, { params: { ...filters, hideAdded: filters.hideAdded ? "1" : "", page } })
       .then((res) => live && setData(res.data))
       .catch((err) => live && setError(getErrorMessage(err)));
     return () => {
       live = false;
     };
-  }, [id, filters, page]);
+  }, [base, filters, page]);
 
   const set = (k, v) => setFilters((f) => ({ ...f, [k]: v, ...(k === "chapterId" ? { topicId: "" } : {}) }));
 
   const toggle = async (q) => {
     setBusy(q._id);
     try {
-      await api.post(`/lecturer/assignments/${id}/add`, { questionId: q._id, remove: q.added });
+      await api.post(`${base}/add`, { questionId: q._id, remove: q.added });
       setData((d) => ({ ...d, questions: d.questions.map((x) => (x._id === q._id ? { ...x, added: !q.added } : x)) }));
       onChange();
     } catch (err) {
@@ -63,7 +64,7 @@ export default function AssignmentPicker({ id, count, selected = [], onChange, o
   const removeSelected = async (q) => {
     setBusy(q._id);
     try {
-      await api.post(`/lecturer/assignments/${id}/add`, { questionId: q._id, remove: true });
+      await api.post(`${base}/add`, { questionId: q._id, remove: true });
       setData((d) => (d ? { ...d, questions: d.questions.map((x) => (x._id === q._id ? { ...x, added: false } : x)) } : d));
       onChange();
     } catch (err) {
@@ -78,7 +79,7 @@ export default function AssignmentPicker({ id, count, selected = [], onChange, o
     if (!todo.length) return;
     setBusy("page");
     try {
-      for (const q of todo) await api.post(`/lecturer/assignments/${id}/add`, { questionId: q._id });
+      for (const q of todo) await api.post(`${base}/add`, { questionId: q._id });
       setData((d) => ({ ...d, questions: d.questions.map((x) => ({ ...x, added: true })) }));
       onChange();
       toast(`Added ${todo.length} questions`);
@@ -225,7 +226,7 @@ export default function AssignmentPicker({ id, count, selected = [], onChange, o
                     onClick={() => toggle(q)}
                     disabled={busy === q._id}
                     className={`ml-auto rounded-xl px-4 py-2 text-sm font-bold transition disabled:opacity-60 ${q.added ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 hover:bg-rose-50 hover:text-rose-700 hover:ring-rose-200" : "gp-gold-btn"}`}
-                    title={q.added ? "Click to remove" : "Add to assignment"}
+                    title={q.added ? "Click to remove" : `Add to ${noun}`}
                   >
                     {busy === q._id ? "…" : q.added ? "✓ Added" : "+ Add"}
                   </button>

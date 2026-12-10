@@ -61,7 +61,7 @@ export function ClassChoices({ value, onChange, counts }) {
 
 // Chapters: search + tick tiles + Tick all
 // chapters = every chapter of the subject (null while loading); ids are strings
-export function ChapterStep({ n = "2", chapters, classLevel, chapterIds, onToggle, onSetMany }) {
+export function ChapterStep({ n = "2", title = "Chapters", chapters, classLevel, chapterIds, onToggle, onSetMany }) {
   const [search, setSearch] = useState("");
   const inClass = (chapters || []).filter((c) => classLevel === "both" || String(c.classLevel) === classLevel);
   const visible = inClass.filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase()));
@@ -70,8 +70,8 @@ export function ChapterStep({ n = "2", chapters, classLevel, chapterIds, onToggl
   return (
     <WizCard
       n={n}
-      title="Chapters"
-      hint={`${chapterIds.length} of ${inClass.length} ticked`}
+      title={title}
+      hint={`${inClass.filter((c) => chapterIds.includes(String(c._id))).length} of ${inClass.length} ticked`}
       right={
         inClass.length > 0 && (
           <button type="button" onClick={() => onSetMany(visible.map((c) => String(c._id)), !allOn)} className="gp-ghost-btn px-3 py-1.5 text-xs font-semibold">

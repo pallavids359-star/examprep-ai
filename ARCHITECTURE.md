@@ -41,7 +41,7 @@ server/
 │       ├── questions/         question bank, bulk import, counts                /api/admin/questions …
 │       ├── images/            question images                                   /api/images, /api/admin/upload
 │       ├── question-reports/  ⚑ wrong-question reports, full marks              /api/attempts/:id/flags, /api/admin/question-reports
-│       ├── tests/             mock tests                                        /api/tests, /api/admin/tests
+│       ├── tests/             mock tests (admin ones made like assignments)    /api/tests, /api/admin/tests
 │       ├── attempts/          taking a test, scoring, results, reports          /api/attempts
 │       ├── progress/          student dashboard, analytics, history             /api/progress
 │       ├── bookmarks/         saved questions                                   /api/bookmarks
@@ -117,7 +117,7 @@ client/src/
     ├── results/               my results, result, live report, analytics, admin results, attempt detail
     ├── questions/             question bank, question form, drafts, bulk upload, counts, reported questions
     ├── syllabus/              manage chapters and concepts
-    ├── mock-tests/            manage mock tests
+    ├── mock-tests/            admin mock tests: list, 5-step form, check and publish
     ├── students/              student list, student detail
     ├── lecturers/             lecturer accounts
     ├── live-tests/            admin live tests, live test form/review, lecturer picking, student live tests

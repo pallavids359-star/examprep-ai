@@ -5,6 +5,7 @@ import api, { getErrorMessage } from "../../../api/axios";
 import MockSetup from "../components/MockSetup";
 import { toast } from "../../../components/ui/Toaster";
 import Loading from "../../../components/ui/Loading";
+import { askConfirm } from "../../../components/ui/ConfirmDialog";
 
 // The real paper pattern (the server uses the same numbers)
 const PATTERNS = {
@@ -36,6 +37,7 @@ export default function MockTests() {
     const navigate = useNavigate();
     const [exams, setExams] = useState([]);
     const [mine, setMine] = useState([]);
+    const [setTests, setSetTests] = useState([]); // tests made by the admin for this exam
     const [stream, setStream] = useState("PCMB");
     const [setupFor, setSetupFor] = useState(null); // exam whose setup (chapters, difficulty) is open
     const [filters, setFilters] = useState(null); // choices from the setup
@@ -47,8 +49,13 @@ export default function MockTests() {
     useEffect(() => {
         Promise.all([api.get("/exams"), api.get("/tests/mine")])
             .then(([e, m]) => {
-                setExams(e.data.exams.filter((x) => ["NEET", "JEE", "KCET"].includes(x.code)));
+                const list = e.data.exams.filter((x) => ["NEET", "JEE", "KCET"].includes(x.code));
+                setExams(list);
                 setMine(m.data.mocks);
+                // Tests made by GenPrep for every student of each exam
+                Promise.all(list.map((x) => api.get("/tests", { params: { examId: x._id } }).then((r) => r.data.tests.map((t) => ({ ...t, examCode: x.code }))).catch(() => [])))
+                    .then((all) => setSetTests(all.flat()))
+                    .catch(() => {});
             })
             .catch((err) => setError(getErrorMessage(err)))
             .finally(() => setLoading(false));
@@ -81,6 +88,25 @@ export default function MockTests() {
     };
 
     const chosenPattern = chosen ? patternOf(chosen.code, stream) : null;
+
+    // Start (or carry on with) a test made by GenPrep
+    const startSet = async (t) => {
+        if (!t.inProgressAttemptId) {
+            const ok = await askConfirm(
+                `${t.totalQuestions} questions in ${t.durationMinutes} minutes, +${t.markingScheme?.correct ?? 4} / ${t.markingScheme?.incorrect ?? -1} marks. The test opens in full screen; leaving it or switching apps 3 times submits it automatically.${t.maxAttempts ? ` You have ${t.maxAttempts - t.attemptsUsed} of ${t.maxAttempts} attempts left.` : ""}`,
+                { title: t.title, confirmText: "I agree, start" }
+            );
+            if (!ok) return;
+        }
+        goFullScreen();
+        try {
+            const res = await api.post(`/tests/${t._id}/start`);
+            navigate(`/attempt/${res.data.attemptId}`);
+        } catch (err) {
+            if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+            toast(getErrorMessage(err), "error");
+        }
+    };
 
     return (
         <div className="bg-slate-50">
@@ -173,6 +199,57 @@ export default function MockTests() {
                         );
                     })}
                 </div>
+
+                {/* Tests made by GenPrep (admin) for everyone */}
+                {!setupFor && setTests.length > 0 && (
+                    <section className="mt-10">
+                        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#b8862b]">Set by GenPrep</p>
+                        <h2 className="mt-1 text-2xl font-extrabold text-slate-900">Ready-made tests</h2>
+                        <p className="mt-1 text-sm text-slate-500">The same paper for every student, so you can compare your score.</p>
+                        <div className="mt-4 grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+                            {setTests.map((t) => {
+                                const left = t.maxAttempts ? t.maxAttempts - t.attemptsUsed : null;
+                                const used = left !== null && left <= 0 && !t.inProgressAttemptId;
+                                return (
+                                    <article key={`${t.examCode}-${t._id}`} className="gp-card flex flex-col p-5">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="gp-chip">{t.examCode}</span>
+                                            {(t.sections || []).map((s) => (
+                                                <span key={s} className="gp-chip">{s}</span>
+                                            ))}
+                                        </div>
+                                        <h3 className="mt-2.5 text-lg font-bold leading-snug text-slate-900">{t.title}</h3>
+                                        <p className="mt-0.5 text-sm text-slate-500">
+                                            {t.totalQuestions} questions · {t.durationMinutes} min · {t.maxAttempts ? `${Math.max(0, left)} of ${t.maxAttempts} attempts left` : "Unlimited attempts"}
+                                        </p>
+                                        {t.instructions && <p className="mt-2 text-sm text-slate-600">{t.instructions}</p>}
+                                        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-[#efe6d2] pt-3 mt-4">
+                                            <span className="text-sm text-slate-500">
+                                                {t.bestScore != null ? (
+                                                    <>
+                                                        Best <b className="font-display text-lg text-slate-900">{t.bestScore}</b> / {t.totalMarks}
+                                                    </>
+                                                ) : (
+                                                    "Not taken yet"
+                                                )}
+                                            </span>
+                                            <div className="flex gap-2">
+                                                {t.lastAttemptId && (
+                                                    <Link to={`/result/${t.lastAttemptId}`} className="gp-ghost-btn px-3 py-2 text-sm font-semibold">
+                                                        Result
+                                                    </Link>
+                                                )}
+                                                <button onClick={() => startSet(t)} disabled={used || !t.isOpen || (Boolean(inProgress) && !t.inProgressAttemptId)} className="gp-gold-btn px-4 py-2 text-sm disabled:opacity-50">
+                                                    {t.inProgressAttemptId ? "Resume" : used ? "No attempts left" : !t.isOpen ? "Closed" : t.attemptsUsed ? "Try again" : "Start"}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </article>
+                                );
+                            })}
+                        </div>
+                    </section>
+                )}
             </main>
 
             {/* Rules shown before starting */}

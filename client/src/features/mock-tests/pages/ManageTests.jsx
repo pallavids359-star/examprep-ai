@@ -1,191 +1,181 @@
-import { askConfirm } from "../../../components/ui/ConfirmDialog";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import api, { getErrorMessage } from "../../../api/axios";
 import AdminLayout from "../../../components/layout/AdminLayout";
-import SyllabusPicker from "../../syllabus/components/SyllabusPicker";
-import SectionRows from "../components/SectionRows";
+import { Hero, ICONS, Stat } from "../../../components/ui/premium";
+import { Pill, STATE } from "../../../components/questions/assignmentHelpers";
+import { askConfirm } from "../../../components/ui/ConfirmDialog";
+import { toast } from "../../../components/ui/Toaster";
 
-const inputClass = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500";
-const TYPES = { chapter: "Chapter test", subject: "Subject test", full_syllabus: "Full syllabus", pyq: "Previous year", custom: "Custom" };
-const EMPTY = { title: "", type: "subject", durationMinutes: 60, maxAttempts: 0, instructions: "" };
-const blankSection = () => ({ subjectId: "", chapterId: "", count: 10 });
+const TYPES = { chapter: "Chapter test", subject: "Subject test", full_syllabus: "Full mock", pyq: "Previous year", custom: "Custom" };
+const TABS = [
+  ["all", "All"],
+  ["draft", "Drafts"],
+  ["published", "Published"],
+];
 
+// Admin: every mock test, like the Assignments page
 export default function ManageTests() {
-    const [examId, setExamId] = useState(localStorage.getItem("examId") || "");
-    const [tests, setTests] = useState([]);
-    const [reload, setReload] = useState(0);
-    const [showForm, setShowForm] = useState(false);
-    const [form, setForm] = useState(EMPTY);
-    const [sections, setSections] = useState([blankSection()]);
-    const [saving, setSaving] = useState(false);
-    const [message, setMessage] = useState({ type: "", text: "" });
+  const [list, setList] = useState(null);
+  const [exams, setExams] = useState([]);
+  const [examId, setExamId] = useState("");
+  const [error, setError] = useState("");
+  const [tab, setTab] = useState("all");
+  const [deleting, setDeleting] = useState("");
+  const listRef = useRef(null);
+  const showTab = (k) => {
+    setTab((cur) => (cur === k ? "all" : k));
+    setTimeout(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
 
-    useEffect(() => {
-        if (!examId) return;
-        api
-            .get("/admin/tests", { params: { examId } })
-            .then((res) => setTests(res.data.tests))
-            .catch((err) => setMessage({ type: "error", text: getErrorMessage(err) }));
-    }, [examId, reload]);
+  useEffect(() => {
+    api.get("/exams").then((res) => setExams(res.data.exams || res.data || [])).catch(() => {});
+    api
+      .get("/admin/tests")
+      .then((res) => setList(res.data.tests))
+      .catch((err) => setError(getErrorMessage(err)));
+  }, []);
 
-    const update = (key, value) => setForm((f) => ({ ...f, [key]: value }));
+  const remove = async (t) => {
+    const ok = await askConfirm(`Delete "${t.title}"? Students can no longer start it, but old results stay.`, { title: "Delete mock test?", confirmText: "Delete", danger: true });
+    if (!ok) return;
+    setDeleting(t._id);
+    try {
+      await api.delete(`/admin/tests/${t._id}`);
+      setList((l) => l.filter((x) => x._id !== t._id));
+      toast("Deleted");
+    } catch (err) {
+      toast(getErrorMessage(err), "error");
+    } finally {
+      setDeleting("");
+    }
+  };
 
-    const create = async (e) => {
-        e.preventDefault();
-        setMessage({ type: "", text: "" });
-        setSaving(true);
-        try {
-            const res = await api.post("/admin/tests", {
-                ...form,
-                examId,
-                sections: sections.map((s) => ({
-                    subjectId: s.subjectId,
-                    count: Number(s.count),
-                    ...(s.chapterId ? { chapterIds: [s.chapterId] } : {}),
-                })),
-            });
-            setMessage({ type: "ok", text: `Created "${res.data.test.title}" with ${res.data.test.totalQuestions} questions` });
-            setForm(EMPTY);
-            setSections([blankSection()]);
-            setShowForm(false);
-            setReload((n) => n + 1);
-        } catch (err) {
-            setMessage({ type: "error", text: getErrorMessage(err) });
-        } finally {
-            setSaving(false);
+  const examCode = (id) => exams.find((e) => String(e._id) === String(id))?.code || "";
+  const inExam = useMemo(() => (list || []).filter((t) => !examId || String(t.examId) === examId), [list, examId]);
+  const shown = inExam.filter((t) => tab === "all" || t.status === tab);
+  const published = inExam.filter((t) => t.status === "published").length;
+  const drafts = inExam.filter((t) => t.status === "draft").length;
+  const attempts = inExam.reduce((n, t) => n + (t.stats?.attempts || 0), 0);
+
+  return (
+    <AdminLayout>
+      <Hero
+        eyebrow="For every student of the exam"
+        title="Mock tests"
+        subtitle="Choose the subjects, class, chapters, concepts, difficulty and question types. Check the questions, then publish."
+        right={
+          <Link to="/admin/tests/new" className="gp-gold-btn inline-flex items-center gap-2 px-5 py-3 text-sm">
+            <span className="text-lg leading-none">+</span> New mock test
+          </Link>
         }
-    };
+      />
 
-    const remove = async (t) => {
-        if (!await askConfirm(`Delete "${t.title}"? Students can no longer start it, but old results stay.`)) return;
-        try {
-            await api.delete(`/admin/tests/${t._id}`);
-            setReload((n) => n + 1);
-        } catch (err) {
-            setMessage({ type: "error", text: getErrorMessage(err) });
-        }
-    };
+      {list && list.length > 0 && (
+        <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-3">
+          <Stat label="Published" value={published} sub="students can take them" icon={ICONS.bolt} accent onClick={() => showTab("published")} active={tab === "published"} />
+          <Stat label="Drafts" value={drafts} sub="waiting for you to publish" icon={ICONS.book} onClick={() => showTab("draft")} active={tab === "draft"} />
+          <Stat label="Attempts" value={attempts} sub="tests taken so far" icon={ICONS.check} />
+        </div>
+      )}
 
-    return (
-        <AdminLayout
-            title="Mock tests"
-            actions={
-                examId && !showForm ? (
-                    <button onClick={() => setShowForm(true)} className="rounded-lg bg-indigo-600 text-white text-sm font-medium px-4 py-2 hover:bg-indigo-700">
-                        + Create test
-                    </button>
-                ) : null
-            }
-        >
-            <div className="mt-6 bg-white rounded-xl border border-slate-200 p-5 max-w-xs">
-                <SyllabusPicker
-                    value={{ examId }}
-                    levels={["exam"]}
-                    onChange={(v) => {
-                        setExamId(v.examId);
-                        setSections([blankSection()]);
-                    }}
-                />
-            </div>
+      {error && <div className="mt-5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
-            {message.text && (
-                <div className={`mt-4 rounded-lg text-sm px-4 py-3 ${message.type === "ok" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
-                    {message.text}
+      {list && list.length > 0 && (
+        <div ref={listRef} className="mt-8 flex scroll-mt-4 flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-lg font-bold text-slate-900">Your mock tests</h2>
+            {exams.length > 1 && (
+              <div className="inline-flex rounded-full bg-white p-1 ring-1 ring-[#e7dcc3]">
+                {[["", "All exams"], ...exams.map((e) => [String(e._id), e.code])].map(([k, l]) => (
+                  <button key={k || "all"} onClick={() => setExamId(k)} className={`rounded-full px-3 py-1 text-xs font-bold transition ${examId === k ? "bg-[#17140f] text-[#e5c372]" : "text-slate-600 hover:text-slate-900"}`}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="inline-flex rounded-full bg-white p-1 ring-1 ring-[#e7dcc3]" role="tablist">
+            {TABS.map(([k, l]) => (
+              <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${tab === k ? "bg-[#17140f] text-[#e5c372]" : "text-slate-600 hover:text-slate-900"}`}>
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!list && !error && (
+        <div className="mt-6 grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="gp-card h-36 animate-pulse bg-white/60" />
+          ))}
+        </div>
+      )}
+
+      {list && list.length === 0 && (
+        <div className="gp-card mt-6 grid place-items-center px-6 py-14 text-center">
+          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-amber-50 text-amber-700">
+            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={ICONS.sparkle} />
+            </svg>
+          </span>
+          <h2 className="mt-4 text-xl font-bold text-slate-900">No mock tests yet</h2>
+          <p className="mt-1 max-w-md text-sm text-slate-500">Make your first one in about a minute. You can check every question before students see it.</p>
+          <Link to="/admin/tests/new" className="gp-gold-btn mt-5 px-5 py-2.5 text-sm">
+            Create a mock test
+          </Link>
+        </div>
+      )}
+
+      {list && list.length > 0 && shown.length === 0 && <p className="gp-card mt-4 px-5 py-8 text-center text-sm text-slate-500">Nothing here.</p>}
+
+      <div className="mt-4 grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        {shown.map((t) => {
+          const st = t.status === "draft" ? STATE.draft : STATE.published;
+          return (
+            <div key={t._id} className="relative">
+              <button
+                type="button"
+                onClick={() => remove(t)}
+                disabled={deleting === t._id}
+                title="Delete mock test"
+                aria-label={`Delete ${t.title}`}
+                className="absolute right-3 top-3 z-10 grid h-8 w-8 place-items-center rounded-full text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" />
+                </svg>
+              </button>
+              <Link to={`/admin/tests/${t._id}`} className="gp-card gp-card-hover group flex h-full flex-col p-5">
+                <div className="flex flex-wrap items-center gap-2 pr-8">
+                  {examCode(t.examId) && <span className="gp-chip">{examCode(t.examId)}</span>}
+                  <span className="gp-chip">{TYPES[t.type] || "Mock test"}</span>
+                  <Pill cls={st.cls}>{st.label}</Pill>
                 </div>
-            )}
-
-            {showForm && (
-                <form onSubmit={create} className="mt-4 bg-white rounded-xl border border-slate-200 p-5 space-y-4">
-                    <h2 className="font-semibold text-slate-900">New mock test</h2>
-                    <div className="grid sm:grid-cols-4 gap-3">
-                        <label className="sm:col-span-2">
-                            <span className="block text-xs font-medium text-slate-600 mb-1">Title</span>
-                            <input value={form.title} onChange={(e) => update("title", e.target.value)} required placeholder="e.g. NEET Full Mock 1" className={inputClass} />
-                        </label>
-                        <label>
-                            <span className="block text-xs font-medium text-slate-600 mb-1">Type</span>
-                            <select value={form.type} onChange={(e) => update("type", e.target.value)} className={inputClass}>
-                                {Object.entries(TYPES).map(([value, label]) => (
-                                    <option key={value} value={value}>
-                                        {label}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                        <label>
-                            <span className="block text-xs font-medium text-slate-600 mb-1">Duration (minutes)</span>
-                            <input type="number" min="1" max="360" value={form.durationMinutes} onChange={(e) => update("durationMinutes", e.target.value)} className={inputClass} />
-                        </label>
-                        <label>
-                            <span className="block text-xs font-medium text-slate-600 mb-1">Attempts allowed (0 = unlimited)</span>
-                            <input type="number" min="0" value={form.maxAttempts} onChange={(e) => update("maxAttempts", e.target.value)} className={inputClass} />
-                        </label>
-                        <label className="sm:col-span-3">
-                            <span className="block text-xs font-medium text-slate-600 mb-1">Instructions (optional)</span>
-                            <input value={form.instructions} onChange={(e) => update("instructions", e.target.value)} className={inputClass} />
-                        </label>
-                    </div>
-
-                    <div>
-                        <p className="text-xs font-medium text-slate-600 mb-2">Sections: random published questions are picked for each row</p>
-                        <SectionRows examId={examId} sections={sections} onChange={setSections} />
-                    </div>
-
-                    <div className="flex gap-3">
-                        <button disabled={saving} className="rounded-lg bg-indigo-600 text-white text-sm font-medium px-5 py-2.5 hover:bg-indigo-700 disabled:opacity-60">
-                            {saving ? "Creating..." : "Create test"}
-                        </button>
-                        <button type="button" onClick={() => setShowForm(false)} className="text-sm text-slate-600 px-3">
-                            Cancel
-                        </button>
-                    </div>
-                </form>
-            )}
-
-            <div className="mt-4 bg-white rounded-xl border border-slate-200 overflow-x-auto">
-                <table className="w-full text-sm">
-                    <thead>
-                        <tr className="text-left text-slate-500 border-b border-slate-200">
-                            <th className="px-4 py-3 font-medium">Test</th>
-                            <th className="px-4 py-3 font-medium">Questions</th>
-                            <th className="px-4 py-3 font-medium">Time</th>
-                            <th className="px-4 py-3 font-medium">Attempts</th>
-                            <th className="px-4 py-3 font-medium">Top score</th>
-                            <th className="px-4 py-3" />
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {tests.map((t) => (
-                            <tr key={t._id} className="border-b border-slate-100 last:border-0">
-                                <td className="px-4 py-3">
-                                    <p className="font-medium text-slate-900">{t.title}</p>
-                                    <p className="text-xs text-slate-500">
-                                        {TYPES[t.type]} · {t.sections.map((s) => s.name).join(", ")}
-                                    </p>
-                                </td>
-                                <td className="px-4 py-3 text-slate-700">
-                                    {t.totalQuestions} ({t.totalMarks} marks)
-                                </td>
-                                <td className="px-4 py-3 text-slate-700">{t.durationMinutes} min</td>
-                                <td className="px-4 py-3 text-slate-700">{t.stats?.attempts || 0}</td>
-                                <td className="px-4 py-3 text-slate-700">{t.stats?.topScore ?? "–"}</td>
-                                <td className="px-4 py-3 text-right">
-                                    <button onClick={() => remove(t)} className="text-red-600 hover:underline">
-                                        Delete
-                                    </button>
-                                </td>
-                            </tr>
-                        ))}
-                        {tests.length === 0 && (
-                            <tr>
-                                <td colSpan="6" className="px-4 py-6 text-center text-slate-500">
-                                    No mock tests for this exam yet.
-                                </td>
-                            </tr>
-                        )}
-                    </tbody>
-                </table>
+                <p className="mt-2.5 text-lg font-bold leading-snug text-slate-900">{t.title}</p>
+                <p className="mt-0.5 text-sm text-slate-500">{(t.sections || []).map((s) => s.name).join(", ") || "No questions yet"}</p>
+                <div className="mt-4 flex items-end justify-between gap-3 border-t border-[#efe6d2] pt-3">
+                  <div className="flex gap-5 text-sm">
+                    <span>
+                      <b className="font-display text-lg text-slate-900">{t.totalQuestions}</b> <span className="text-slate-500">questions</span>
+                    </span>
+                    {t.status === "published" && (
+                      <span>
+                        <b className="font-display text-lg text-slate-900">{t.stats?.attempts || 0}</b> <span className="text-slate-500">attempts</span>
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-right text-xs text-slate-500">
+                    {t.durationMinutes} min
+                    <span className="block">{t.maxAttempts ? `${t.maxAttempts} attempt${t.maxAttempts === 1 ? "" : "s"} each` : "Unlimited attempts"}</span>
+                  </span>
+                </div>
+              </Link>
             </div>
-        </AdminLayout>
-    );
+          );
+        })}
+      </div>
+    </AdminLayout>
+  );
 }
