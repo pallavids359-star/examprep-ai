@@ -37,11 +37,8 @@ export default function PreviousYearPapers() {
       .then((res) => {
         const exams = res.data.exams || [];
         setData(exams);
-        // the only exam with papers opens by itself, with its latest year
-        if (exams.length === 1) {
-          setCode(exams[0].code);
-          if (exams[0].years[0]) setOpenYears([exams[0].years[0].year]);
-        }
+        // the only exam with papers opens by itself; its years stay closed until the student opens one
+        if (exams.length === 1) setCode(exams[0].code);
       })
       .catch((err) => setError(getErrorMessage(err)));
   }, []);
