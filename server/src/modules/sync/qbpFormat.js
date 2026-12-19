@@ -105,6 +105,22 @@ const parseNumAnswer = (raw) => {
     return null;
 };
 
+// The portal keeps Previous Year / Grand Test details in a hidden marker in the solution:
+// [QBP_DATA:<base64 JSON>] → { previousYear: { paper, year, session, coverage, klass, chapter, concept } }
+//                          or { grandTest: { paper: "GT1", klass, chapter, concept } }
+const readPaperMeta = (solution) => {
+    const m = String(solution || "").match(/\[QBP_DATA:([A-Za-z0-9+/=]*)\]/i);
+    if (!m) return {};
+    try {
+        const data = JSON.parse(Buffer.from(m[1], "base64").toString("utf8")) || {};
+        if (data.previousYear && typeof data.previousYear === "object") return { kind: "pyq", ...data.previousYear };
+        if (data.grandTest && typeof data.grandTest === "object") return { kind: "grand_test", ...data.grandTest };
+    } catch {
+        /* not JSON: ignore */
+    }
+    return {};
+};
+
 // Returns { ok: true, id, exams, names, data } or { ok: false, id, reason }
 const convertQbpRow = (r, { defaultStatus = "published", pendingStatus = "draft" } = {}) => {
     const id = clean(r.id);
@@ -113,7 +129,16 @@ const convertQbpRow = (r, { defaultStatus = "published", pendingStatus = "draft"
 
     const exams = toExams(r.exams);
     if (!exams.length) return fail("The exams column is empty");
+    const meta = readPaperMeta(r.solution_text);
     const names = { subject: clean(r.subject), klass: clean(r.klass), chapter: clean(r.chapter), topic: clean(r.topic) };
+    // Paper questions: the real class / chapter / concept are in the marker (the columns say
+    // "Previous Year Questions" / "Full Syllabus")
+    if (meta.kind) {
+        const klass = clean(meta.klass).replace(/^class\s*/i, "");
+        if (["11", "12"].includes(klass)) names.klass = klass;
+        if (clean(meta.chapter)) names.chapter = clean(meta.chapter);
+        if (clean(meta.concept)) names.topic = clean(meta.concept);
+    }
     if (!names.subject || !names.chapter) return fail("Subject or chapter is empty");
     if (!names.topic) return fail("Topic is empty");
 
@@ -131,8 +156,15 @@ const convertQbpRow = (r, { defaultStatus = "published", pendingStatus = "draft"
         source: { kind: SOURCE_KINDS.includes(sourceKind) ? sourceKind : looksLikePyq(sourceKind, r.year) ? "pyq" : "original" },
         status: toStatus(r, { defaultStatus, pendingStatus }),
     };
-    const year = Number(clean(r.year));
-    if (clean(r.year) && Number.isFinite(year)) data.source.year = year;
+    const year = Number(clean(meta.year) || clean(r.year));
+    if ((clean(meta.year) || clean(r.year)) && Number.isFinite(year)) data.source.year = year;
+    if (meta.kind) {
+        data.source.kind = meta.kind;
+        const paper = clean(meta.paper) || clean(r.source);
+        if (paper) data.source.paper = paper;
+        if (clean(meta.session)) data.source.shift = clean(meta.session);
+        if (clean(meta.coverage)) data.source.coverage = clean(meta.coverage);
+    }
 
     let question = clean(r.question).replace(QBP_TAG, "").trim();
 

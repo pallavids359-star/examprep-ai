@@ -64,10 +64,11 @@ const questionSchema = new mongoose.Schema(
         },
 
         source: {
-            kind: { type: String, enum: ["original", "pyq", "ncert"], default: "original" },
+            kind: { type: String, enum: ["original", "pyq", "ncert", "grand_test"], default: "original" },
             year: { type: Number },
             shift: { type: String },
-            paper: { type: String },
+            paper: { type: String }, // e.g. "JEE MAINS" or a Grand Test's "GT1"
+            coverage: { type: String }, // e.g. "PCM"
         },
 
         tags: { type: [String], default: [] },
