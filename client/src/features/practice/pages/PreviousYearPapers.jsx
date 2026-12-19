@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import api, { getErrorMessage } from "../../../api/axios";
 import { PageHeader } from "../../../components/ui/ui";
@@ -132,8 +133,9 @@ export default function PreviousYearPapers() {
       </main>
 
       {/* 3. Practice options for the chosen paper */}
-      {paper && exam && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-[#17140f]/50 p-4 backdrop-blur-sm" onClick={() => !starting && setPaper(null)} role="dialog" aria-modal="true" aria-label={`${exam.name} ${paper.year}`}>
+      {/* Drawn on top of the whole page (outside the layout), so it covers the full screen */}
+      {paper && exam && createPortal(
+        <div className="fixed inset-0 z-[60] grid place-items-center overflow-y-auto bg-[#17140f]/50 p-4 backdrop-blur-sm" onClick={() => !starting && setPaper(null)} role="dialog" aria-modal="true" aria-label={`${exam.name} ${paper.year}`}>
           <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-[#fffdf8] p-6 shadow-2xl md:p-8" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -184,7 +186,8 @@ export default function PreviousYearPapers() {
               ))}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
