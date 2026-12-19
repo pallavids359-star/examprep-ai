@@ -166,8 +166,10 @@ const toSource = (row) => {
     const raw = parseJson(row.source);
     const obj = raw && typeof raw === "object" ? raw : {};
     const kind = String(obj.kind || pick(row, "source_kind", "sourceKind") || (typeof raw === "string" ? raw : "") || "original").toLowerCase();
-    const out = { kind: SOURCE_KINDS.includes(kind) ? kind : "original" };
     const year = toNumber(obj.year ?? pick(row, "source_year", "sourceYear", "year"));
+    // "JEE MAINS", "NEET 2024" or a year on its own: a previous year question
+    const pyqLike = /\b(pyq|previous|jee|neet|k?cet|main|mains|advanced)\b/i.test(kind) || (year >= 1990 && year <= 2100);
+    const out = { kind: SOURCE_KINDS.includes(kind) ? kind : pyqLike ? "pyq" : "original" };
     const shift = obj.shift ?? pick(row, "source_shift", "sourceShift", "shift");
     const paper = obj.paper ?? pick(row, "source_paper", "sourcePaper", "paper");
     if (year !== undefined) out.year = year;

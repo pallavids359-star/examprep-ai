@@ -6,6 +6,7 @@ import MockSetup from "../components/MockSetup";
 import { toast } from "../../../components/ui/Toaster";
 import Loading from "../../../components/ui/Loading";
 import { askConfirm } from "../../../components/ui/ConfirmDialog";
+import { goFullScreen } from "../../../utils/fullScreen";
 
 // The real paper pattern (the server uses the same numbers)
 const PATTERNS = {
@@ -18,20 +19,6 @@ const PATTERNS = {
 const patternOf = (code, stream) => PATTERNS[code === "KCET" ? `KCET_${stream}` : code];
 const total = (p) => p.parts.reduce((a, [, n]) => a + n, 0);
 const hours = (m) => (m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} hours`);
-
-// Full screen must be asked for straight after a click
-const goFullScreen = () => {
-    const el = document.documentElement;
-    const fn = el.requestFullscreen || el.webkitRequestFullscreen;
-    if (fn) {
-        try {
-            const p = fn.call(el);
-            if (p && p.catch) p.catch(() => {});
-        } catch {
-            /* phone browsers may not allow it */
-        }
-    }
-};
 
 export default function MockTests() {
     const navigate = useNavigate();
@@ -131,6 +118,8 @@ export default function MockTests() {
                 )}
 
                 {loading && <Loading />}
+
+
 
                 {setupFor && patternOf(setupFor.code, stream) && (
                     <div className="mt-6">

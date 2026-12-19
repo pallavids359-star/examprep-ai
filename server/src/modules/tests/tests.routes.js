@@ -3,6 +3,7 @@ const express = require("express");
 const protect = require("../../middleware/auth");
 const { listTests, startTest, generateMock, myMocks, listTestsAdmin, deleteTest } = require("./tests.controller");
 const mock = require("./mockAdmin.controller");
+const pyq = require("./pyq.controller");
 
 // /api/tests/...  (students)
 const student = express.Router();
@@ -10,6 +11,8 @@ student.use(protect);
 student.get("/", listTests); //            GET  /api/tests?examId=...
 student.post("/generate", generateMock); // POST /api/tests/generate  (student makes a mock test)
 student.get("/mine", myMocks); //           GET  /api/tests/mine  (my mock tests)
+student.get("/pyq", pyq.list); //          GET  /api/tests/pyq  (previous year questions: exams, years, subjects)
+student.post("/pyq/start", pyq.start); //  POST /api/tests/pyq/start  { examId, year, subjectId? }
 student.post("/:id/start", startTest); //   POST /api/tests/:id/start
 
 // /api/admin/tests...

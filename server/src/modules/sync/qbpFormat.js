@@ -6,6 +6,9 @@
 const QBP_TAG = /\s*\[QBP_[A-Z_]+:[^\]]*\]/g;
 const DIFFICULTIES = ["easy", "medium", "hard"];
 const SOURCE_KINDS = ["original", "pyq", "ncert"];
+// The portal's "source" often holds the exam's name ("JEE MAINS", "NEET 2024") for a previous year question,
+// and a question with a year is one too
+const looksLikePyq = (source, year) => /\b(pyq|previous|jee|neet|k?cet|main|mains|advanced)\b/i.test(String(source || "")) || /^\s*(19|20)\d\d\s*$/.test(String(year ?? ""));
 
 // Standard options used when an assertion-reason question has none of its own
 const AR_OPTIONS = [
@@ -125,7 +128,7 @@ const convertQbpRow = (r, { defaultStatus = "published", pendingStatus = "draft"
         // the portal keeps statement / match / true-false in a hidden marker: keep it as a tag too
         tags: [...new Set([type, ((solution.match(/\[QBP_TYPE:\s*([a-z_]+)/i) || [])[1] || "").toLowerCase()].filter(Boolean))],
         images: [],
-        source: { kind: SOURCE_KINDS.includes(sourceKind) ? sourceKind : "original" },
+        source: { kind: SOURCE_KINDS.includes(sourceKind) ? sourceKind : looksLikePyq(sourceKind, r.year) ? "pyq" : "original" },
         status: toStatus(r, { defaultStatus, pendingStatus }),
     };
     const year = Number(clean(r.year));

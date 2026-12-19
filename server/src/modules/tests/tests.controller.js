@@ -378,4 +378,4 @@ const myMocks = async (req, res) => {
     }
 };
 
-module.exports = { listTestsAdmin, deleteTest, listTests, startTest, generateMock, myMocks };
+module.exports = { listTestsAdmin, deleteTest, listTests, startTest, generateMock, myMocks, PATTERNS, subjectKey, NUMERICAL_PER_SUBJECT, pickSection };

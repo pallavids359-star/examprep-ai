@@ -36,6 +36,7 @@ const DraftQuestions = lazy(() => import("./features/questions/pages/DraftQuesti
 const ReportedQuestions = lazy(() => import("./features/questions/pages/ReportedQuestions"));
 const QuestionForm = lazy(() => import("./features/questions/pages/QuestionForm"));
 const ManageTests = lazy(() => import("./features/mock-tests/pages/ManageTests"));
+const PreviousYearPapers = lazy(() => import("./features/practice/pages/PreviousYearPapers"));
 const MockTestForm = lazy(() => import("./features/mock-tests/pages/MockTestForm"));
 const MockTestReview = lazy(() => import("./features/mock-tests/pages/MockTestReview"));
 const ManageStudents = lazy(() => import("./features/students/pages/ManageStudents"));
@@ -90,6 +91,8 @@ export default function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/practice" element={<PracticeSetup />} />
         <Route path="/mock-tests" element={<MockTests />} />
+        <Route path="/pyqs" element={<PreviousYearPapers />} />
+        <Route path="/previous-year-papers" element={<Navigate to="/pyqs" replace />} />
         <Route path="/live-tests" element={<LiveTests />} />
         <Route path="/live-tests/:id/report" element={<LiveReport />} />
         <Route path="/live-tests/:id/leaderboard" element={<Navigate to="/results" replace />} />
