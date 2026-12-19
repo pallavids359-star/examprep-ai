@@ -163,7 +163,7 @@ export default function PreviousYearPapers() {
                   </p>
                   <h2 className="mt-1 font-display text-3xl font-extrabold text-slate-900">{p.name}</h2>
                   <p className="mt-1 text-sm text-slate-500">
-                    {p.exact ? `The real paper: ${p.total} questions${p.coverage ? ` · ${p.coverage}` : ""}.` : `${p.total.toLocaleString("en-IN")} real questions from this year. Each attempt gives a fresh set.`}
+                    {p.number ? `${p.total} real ${exam.name} ${chosen.year} questions, in the real paper's pattern.` : `The real paper: ${p.total} questions${p.coverage ? ` · ${p.coverage}` : ""}.`}
                   </p>
                 </div>
                 <button type="button" onClick={() => setChosen(null)} disabled={Boolean(starting)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full text-slate-500 hover:bg-[#f3ecdc]">

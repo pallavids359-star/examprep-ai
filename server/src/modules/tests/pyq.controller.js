@@ -2,8 +2,7 @@
 // exam → year → paper (e.g. "JEE Main 2026 · 24 Jan Morning"). A student practises a whole paper
 // (or one subject of it) in full screen, like a mock test.
 // The paper comes from the question bank: source.paper ("JEE MAINS") + source.shift ("24 Jan Morning").
-// Questions with a year but no shift are one big pool for that year; then each attempt takes a fresh
-// set in the real pattern.
+// Questions with a year but no session become numbered papers ("Paper 1", "Paper 2"…) in the real pattern.
 const Test = require("../../models/Test");
 const Question = require("../../models/Question");
 const Exam = require("../../models/Exam");
@@ -11,11 +10,10 @@ const Subject = require("../../models/Subject");
 const TestAttempt = require("../../models/TestAttempt");
 const { finalizeAttempt, isExpired } = require("../attempts/finalizeAttempt");
 const { handle, isValidId, userError } = require("../../shared/http");
-const { PATTERNS, subjectKey, NUMERICAL_PER_SUBJECT } = require("./tests.controller");
+const { PATTERNS, subjectKey } = require("./tests.controller");
 
 const EXAM_NAMES = { JEE: "JEE Main", NEET: "NEET", KCET: "KCET" };
 const SUBJECT_MINUTES = { JEE: 60, NEET: 60, KCET: 80 }; // one subject of the real paper
-const MAX_EXACT = 150; // more questions than this in one "paper" = a pool, not a real paper
 
 const fullPattern = (code) => (code === "KCET" ? PATTERNS.KCET_PCMB : PATTERNS[code]);
 const perSubject = (code, subject) => fullPattern(code)?.sections.find(([k]) => k === subjectKey(subject))?.[1] || 30;
@@ -36,13 +34,25 @@ const shiftRank = (shift) => {
     const part = /evening|shift\s*2|afternoon/.test(s) ? 1 : 0;
     return (month < 0 ? 99 : month) * 1000 + day * 10 + part;
 };
-const shuffle = (list) => {
-    const a = [...list];
-    for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
+
+// Questions with no session are split into numbered papers in the real pattern
+// (e.g. JEE Main: 25 Physics + 25 Chemistry + 25 Maths each), in the order they were added.
+const POOL = "#"; // key of a numbered paper: "<paper>|#<n>"
+const chunkPool = (code, qs, subjectNames) => {
+    const bySubject = new Map();
+    for (const q of qs) {
+        const k = String(q.subjectId);
+        if (!bySubject.has(k)) bySubject.set(k, []);
+        bySubject.get(k).push(q);
     }
-    return a;
+    let n = 0;
+    for (const [k, list] of bySubject) n = Math.max(n, Math.ceil(list.length / perSubject(code, subjectNames.get(k))));
+    return Array.from({ length: n }, (_, i) =>
+        [...bySubject.entries()].flatMap(([k, list]) => {
+            const per = perSubject(code, subjectNames.get(k));
+            return list.slice(i * per, (i + 1) * per);
+        })
+    );
 };
 
 // Published previous year questions (Grand Test papers are separate)
@@ -69,30 +79,35 @@ const summary = async () => {
             .sort((a, b) => b - a)
             .map((year) => {
                 const inYear = mine.filter((r) => r.source.year === year);
-                const papers = [...new Set(inYear.map((r) => paperKey(r.source)))].map((key) => {
-                    const qs = inYear.filter((r) => paperKey(r.source) === key);
-                    const exact = Boolean(clean(qs[0].source.shift)) && qs.length <= MAX_EXACT;
+                // Real papers (with a session), then the rest as numbered papers
+                const groups = [];
+                for (const key of new Set(inYear.filter((r) => clean(r.source.shift)).map((r) => paperKey(r.source)))) {
+                    groups.push({ key, name: clean(inYear.find((r) => paperKey(r.source) === key).source.shift), qs: inYear.filter((r) => paperKey(r.source) === key) });
+                }
+                const pool = inYear.filter((r) => !clean(r.source.shift));
+                chunkPool(e.code, pool, subjectName).forEach((qs, i) => groups.push({ key: `${clean(pool[0]?.source.paper)}|${POOL}${i + 1}`, name: `Paper ${i + 1}`, number: i + 1, qs }));
+                const papers = groups.map(({ key, name, number, qs }) => {
                     const subs = [...new Set(qs.map((q) => String(q.subjectId)))]
                         .map((id) => {
-                            const name = subjectName.get(id) || "Subject";
+                            const sname = subjectName.get(id) || "Subject";
                             const count = qs.filter((q) => String(q.subjectId) === id).length;
-                            const n = exact ? count : Math.min(count, perSubject(e.code, name));
-                            return { _id: id, name, count, questions: n, minutes: minutesFor(SUBJECT_MINUTES[e.code] || 60, n, perSubject(e.code, name)) };
+                            return { _id: id, name: sname, count, questions: count, minutes: minutesFor(SUBJECT_MINUTES[e.code] || 60, count, perSubject(e.code, sname)) };
                         })
                         .sort((a, b) => subjectOrder(e.code, a.name) - subjectOrder(e.code, b.name));
-                    const questions = subs.reduce((n, s) => n + s.questions, 0);
-                    const real = subs.reduce((n, s) => n + perSubject(e.code, s.name), 0);
+                    const questions = subs.reduce((n, x) => n + x.questions, 0);
+                    const real = subs.reduce((n, x) => n + perSubject(e.code, x.name), 0);
                     return {
                         key,
-                        name: clean(qs[0].source.shift) || `${EXAM_NAMES[e.code] || e.code} ${year} questions`,
+                        name,
+                        number: number || 0,
                         coverage: clean(qs.find((q) => q.source.coverage)?.source.coverage),
-                        exact,
+                        exact: true,
                         total: qs.length,
                         subjects: subs,
                         full: { questions, minutes: minutesFor(fullPattern(e.code)?.minutes || 180, questions, real) },
                     };
                 });
-                papers.sort((a, b) => shiftRank(a.name) - shiftRank(b.name) || a.name.localeCompare(b.name));
+                papers.sort((a, b) => (a.number ? 1e6 + a.number : shiftRank(a.name)) - (b.number ? 1e6 + b.number : shiftRank(b.name)) || a.name.localeCompare(b.name));
                 return { year, total: inYear.length, papers };
             });
         return { examId: e._id, code: e.code, name: EXAM_NAMES[e.code] || e.name || e.code, total: mine.length, years };
@@ -125,31 +140,30 @@ const start = handle("pyqStart", async (req, res) => {
         await finalizeAttempt(open, null, true);
     }
 
-    const paperQs = (await pyqRows({ examId: exam._id, "source.year": year })).filter((q) => paperKey(q.source) === key);
+    const yearQs = await pyqRows({ examId: exam._id, "source.year": year });
+    let paperQs;
+    const numbered = key.match(/\|#(\d+)$/);
+    if (numbered) {
+        const names = new Map((await Subject.find({ _id: { $in: [...new Set(yearQs.map((q) => String(q.subjectId)))] } }).select("name").lean()).map((x) => [String(x._id), x.name]));
+        paperQs = chunkPool(exam.code, yearQs.filter((q) => !clean(q.source.shift)), names)[Number(numbered[1]) - 1] || [];
+    } else {
+        paperQs = yearQs.filter((q) => clean(q.source.shift) && paperKey(q.source) === key);
+    }
     if (!paperQs.length) throw userError("This paper has no questions yet");
-    const exact = Boolean(clean(paperQs[0].source.shift)) && paperQs.length <= MAX_EXACT;
     const subjects = await Subject.find({ _id: { $in: [...new Set(paperQs.map((q) => String(q.subjectId)))] } }).select("name").lean();
-    const chosen = subjects.filter((s) => !subjectId || String(s._id) === String(subjectId)).sort((a, b) => subjectOrder(exam.code, a.name) - subjectOrder(exam.code, b.name));
+    const chosen = subjects.filter((x) => !subjectId || String(x._id) === String(subjectId)).sort((a, b) => subjectOrder(exam.code, a.name) - subjectOrder(exam.code, b.name));
     if (!chosen.length) throw userError("This paper has no questions for that subject");
 
     // Each subject: MCQs, then numericals (the JEE Main order). A pool: a fresh set in the real pattern.
-    const sections = chosen.map((s) => {
-        let qs = paperQs.filter((q) => String(q.subjectId) === String(s._id));
-        if (!exact) {
-            const want = perSubject(exam.code, s.name);
-            const nums = shuffle(qs.filter((q) => q.type === "numerical")).slice(0, Math.min(NUMERICAL_PER_SUBJECT[exam.code] || 0, want));
-            const mcqs = shuffle(qs.filter((q) => q.type !== "numerical")).slice(0, want - nums.length);
-            qs = [...mcqs, ...nums];
-        } else {
-            qs = [...qs.filter((q) => q.type !== "numerical"), ...qs.filter((q) => q.type === "numerical")];
-        }
-        return { name: s.name, subjectId: s._id, picked: qs };
+    const sections = chosen.map((sub) => {
+        const qs = paperQs.filter((q) => String(q.subjectId) === String(sub._id));
+        return { name: sub.name, subjectId: sub._id, picked: [...qs.filter((q) => q.type !== "numerical"), ...qs.filter((q) => q.type === "numerical")] };
     });
     const questions = sections.flatMap((s) => s.picked);
     const real = sections.reduce((n, s) => n + perSubject(exam.code, s.name), 0);
     const minutes = minutesFor(subjectId ? SUBJECT_MINUTES[exam.code] || 60 : fullPattern(exam.code)?.minutes || 180, questions.length, real);
 
-    const shift = clean(paperQs[0].source.shift);
+    const shift = numbered ? `Paper ${numbered[1]}` : clean(paperQs[0].source.shift);
     const label = `${EXAM_NAMES[exam.code] || exam.code} ${year}${shift ? ` · ${shift}` : ""}`;
     const markingScheme = { correct: exam.markingScheme.correct, incorrect: exam.markingScheme.incorrect, unanswered: exam.markingScheme.unanswered };
     const test = await Test.create({
