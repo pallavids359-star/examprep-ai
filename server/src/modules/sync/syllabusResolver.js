@@ -34,6 +34,9 @@ const makeResolver = async () => {
     const subjectMap = new Map(subjects.map((s) => [s.examId + "|" + key(s.name), s]));
     const chapterMap = new Map(chapters.map((c) => [c.subjectId + "|" + key(c.name), c]));
     const topicMap = new Map(topics.map((t) => [t.chapterId + "|" + key(t.name), t]));
+    // A concept's name within the whole subject (first match), for previous year questions
+    const topicInSubject = new Map();
+    for (const t of topics) if (!topicInSubject.has(t.subjectId + "|" + key(t.name))) topicInSubject.set(t.subjectId + "|" + key(t.name), t);
     // "Semiconductor Electronics: Materials, Devices and Simple Circuits" -> "Semiconductor Electronics"
     // (also the other way round). Not used for "(Legacy / Removed Syllabus)" chapters.
     const beforeColon = (name) => key(String(name).split(":")[0]).replace(/^the /, "");
@@ -46,6 +49,8 @@ const makeResolver = async () => {
         if (/legacy|removed/i.test(name)) return null;
         return shortChapters.get(subject._id + "|" + beforeColon(name)) || null;
     };
+    // "Previous Year Questions", "PYQ", "Past year papers"... in the chapter column is not a real chapter
+    const isPyqChapter = (name) => /\b(pyqs?|previous\s+years?|past\s+years?)\b/i.test(clean(name));
     // Chapters never created automatically
     const noAutoCreate = (name) => /legacy|removed|^\s*general\s*$|^\s*misc/i.test(name);
     const creating = new Map(); // one create per new chapter/topic, even with parallel rows
@@ -100,6 +105,15 @@ const makeResolver = async () => {
         if (!subject) return { error: `Subject "${names.subject}" not found in ${examCode}` };
 
         let chapter = chapterMap.get(subject._id + "|" + key(names.chapter)) || findShortChapter(subject, names.chapter);
+        if (!chapter && isPyqChapter(names.chapter)) {
+            // Previous year question: find the real chapter from the topic column
+            const asChapter = names.topic && (chapterMap.get(subject._id + "|" + key(names.topic)) || findShortChapter(subject, names.topic));
+            if (asChapter) return { topic: topicMap.get(asChapter._id + "|" + key("Previous year questions")) || (await newTopic(asChapter, "Previous year questions")) };
+            const asTopic = names.topic && topicInSubject.get(subject._id + "|" + key(names.topic));
+            if (asTopic) return { topic: asTopic };
+            // Not found: keep them together in one "Previous Year Questions" chapter of the subject
+            chapter = chapterMap.get(subject._id + "|" + key("Previous Year Questions")) || (await newChapter(subject, "Previous Year Questions", ["11", "12"].includes(names.klass) ? names.klass : "12"));
+        }
         if (!chapter) {
             if (!createChapters || !["11", "12"].includes(names.klass) || noAutoCreate(names.chapter)) {
                 return { error: `Chapter "${names.chapter}" not found in ${examCode} ${subject.name}` };
