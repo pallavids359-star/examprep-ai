@@ -6,6 +6,7 @@ import { PageHeader } from "../../../components/ui/ui";
 import Loading from "../../../components/ui/Loading";
 import { toast } from "../../../components/ui/Toaster";
 import { goFullScreen, leaveFullScreen } from "../../../utils/fullScreen";
+import { useExam } from "../../../context/ExamContext";
 
 // The three exams are always shown; one with no papers yet says so
 const EXAMS = [
@@ -24,6 +25,7 @@ const Folder = ({ open }) => (
 // PYQs: exam → year folders → the real papers → practise one (full screen, like a mock test)
 export default function PreviousYearPapers() {
   const navigate = useNavigate();
+  const { examId: sidebarExamId, setExamId } = useExam() || {};
   const [data, setData] = useState(null);
   const [code, setCode] = useState("");
   const [openYears, setOpenYears] = useState([]);
@@ -50,6 +52,8 @@ export default function PreviousYearPapers() {
   // Starts straight from the click, so full screen is allowed
   const start = async (subject) => {
     goFullScreen();
+    // Results and Analytics follow the exam chosen in the sidebar, so switch it to this paper's exam
+    if (setExamId && String(sidebarExamId) !== String(exam.examId)) setExamId(String(exam.examId));
     setStarting(subject?._id || "full");
     try {
       const res = await api.post("/tests/pyq/start", { examId: exam.examId, year: chosen.year, paper: chosen.paper.key, subjectId: subject?._id });
