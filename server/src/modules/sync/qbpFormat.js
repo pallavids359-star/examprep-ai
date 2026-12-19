@@ -136,7 +136,10 @@ const convertQbpRow = (r, { defaultStatus = "published", pendingStatus = "draft"
     if (meta.kind) {
         const klass = clean(meta.klass).replace(/^class\s*/i, "");
         if (["11", "12"].includes(klass)) names.klass = klass;
-        if (clean(meta.chapter)) names.chapter = clean(meta.chapter);
+        if (clean(meta.chapter)) {
+            names.columnChapter = names.chapter; // "Previous Year Questions": used if the marker's chapter isn't in GenPrep
+            names.chapter = clean(meta.chapter);
+        }
         if (clean(meta.concept)) names.topic = clean(meta.concept);
     }
     if (!names.subject || !names.chapter) return fail("Subject or chapter is empty");

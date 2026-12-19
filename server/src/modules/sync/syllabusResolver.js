@@ -105,11 +105,17 @@ const makeResolver = async () => {
         if (!subject) return { error: `Subject "${names.subject}" not found in ${examCode}` };
 
         let chapter = chapterMap.get(subject._id + "|" + key(names.chapter)) || findShortChapter(subject, names.chapter);
-        if (!chapter && isPyqChapter(names.chapter)) {
+        // A previous year question whose chapter (from the portal's marker) isn't in GenPrep: create it
+        // when the class is known (and creating chapters is on), otherwise fall back like below
+        const pyqRow = isPyqChapter(names.chapter) || isPyqChapter(names.columnChapter);
+        if (!chapter && pyqRow && !isPyqChapter(names.chapter) && createChapters && ["11", "12"].includes(names.klass) && !noAutoCreate(names.chapter)) {
+            chapter = await newChapter(subject, names.chapter, names.klass);
+        }
+        if (!chapter && pyqRow) {
             // Previous year question: find the real chapter from the topic column
             const asChapter = names.topic && (chapterMap.get(subject._id + "|" + key(names.topic)) || findShortChapter(subject, names.topic));
             if (asChapter) return { topic: topicMap.get(asChapter._id + "|" + key("Previous year questions")) || (await newTopic(asChapter, "Previous year questions")) };
-            const asTopic = names.topic && topicInSubject.get(subject._id + "|" + key(names.topic));
+            const asTopic = (names.topic && topicInSubject.get(subject._id + "|" + key(names.topic))) || (!isPyqChapter(names.chapter) && topicInSubject.get(subject._id + "|" + key(names.chapter)));
             if (asTopic) return { topic: asTopic };
             // Not found: keep them together in one "Previous Year Questions" chapter of the subject
             chapter = chapterMap.get(subject._id + "|" + key("Previous Year Questions")) || (await newChapter(subject, "Previous Year Questions", ["11", "12"].includes(names.klass) ? names.klass : "12"));
