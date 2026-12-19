@@ -35,13 +35,14 @@ export default function SupabaseSyncPanel() {
   useEffect(load, [load]);
 
   // A first import can be bigger than one server call, so keep going until every database is caught up
-  const run = async (full) => {
-    if (full && !window.confirm("Re-read every row from all Supabase databases and archive questions deleted there?")) return;
-    setRunning(full ? "full" : "sync");
+  // only = one database's name: re-read just that one (much quicker than all of them)
+  const run = async (full, only = null) => {
+    if (full && !window.confirm(only ? `Re-read every row of ${only} and archive questions deleted there?` : "Re-read every row from all Supabase databases and archive questions deleted there?")) return;
+    setRunning(only ? `one:${only}` : full ? "full" : "sync");
     const totals = { upserted: 0, skipped: 0, archived: 0 };
     try {
       for (let round = 0; round < MAX_ROUNDS; round++) {
-        const { data } = await api.post("/admin/sync/supabase", { full: full && round === 0 });
+        const { data } = await api.post("/admin/sync/supabase", { full: full && round === 0, ...(only ? { source: only } : {}) });
         data.results.forEach((r) => {
           totals.upserted += r.upserted || 0;
           totals.skipped += r.skipped || 0;
@@ -148,6 +149,14 @@ export default function SupabaseSyncPanel() {
                     <dd className="text-slate-800">{ago(s.lastWebhookAt)}</dd>
                   </div>
                 </dl>
+                <button
+                  type="button"
+                  onClick={() => run(true, s.name)}
+                  disabled={Boolean(running)}
+                  className="mt-3 text-xs font-semibold text-slate-700 underline-offset-2 hover:underline disabled:opacity-50"
+                >
+                  {running === `one:${s.name}` ? "Resyncing this database…" : "Resync only this database"}
+                </button>
                 {s.lastError && <p className="mt-3 rounded bg-red-50 px-2 py-1 text-xs text-red-700">{s.lastError}</p>}
                 {s.warning && <p className="mt-3 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">{s.warning}</p>}
                 {s.recentSkipped.length > 0 && (
