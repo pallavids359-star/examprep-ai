@@ -10,20 +10,28 @@ const PRACTICE_MODES = ["practice", "wrong_answer_practice", "bookmark_practice"
 const MODE_LABELS = { practice: "Practice", wrong_answer_practice: "Wrong answers", bookmark_practice: "Bookmarks", mock: "Mock test", assignment: "Assignment" };
 const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
 
-// GET /api/progress/history?examId=...&mode=practice|mock|assignment
+// GET /api/progress/history?examId=...&mode=practice|mock|pyq|assignment
+// (pyq = previous year papers; they run as mock attempts on a test of type "pyq")
 // Every finished test of one kind, with marks per subject and per chapter
 const getHistory = async (req, res) => {
     try {
         const { examId, mode } = req.query;
         const filter = { userId: req.user._id, status: { $in: ["submitted", "auto_submitted"] } };
         if (mongoose.isValidObjectId(examId)) filter.examId = examId;
-        filter.mode = mode === "mock" ? "mock" : mode === "assignment" ? "assignment" : { $in: PRACTICE_MODES };
+        filter.mode = mode === "mock" || mode === "pyq" ? "mock" : mode === "assignment" ? "assignment" : { $in: PRACTICE_MODES };
 
-        const attempts = await TestAttempt.find(filter)
+        let attempts = await TestAttempt.find(filter)
             .sort({ submittedAt: -1 })
-            .limit(60)
+            .limit(mode === "mock" || mode === "pyq" ? 200 : 60)
             .select("mode testId assignmentId result submittedAt startedAt")
             .lean();
+        // Mock tests and previous year papers are both "mock" attempts: split them by the test's type
+        if (mode === "mock" || mode === "pyq") {
+            const pyqTests = new Set(
+                (await Test.find({ _id: { $in: attempts.map((a) => a.testId).filter(Boolean) }, type: "pyq" }).select("_id").lean()).map((t) => String(t._id))
+            );
+            attempts = attempts.filter((a) => (mode === "pyq") === pyqTests.has(String(a.testId))).slice(0, 60);
+        }
 
         // Names for every subject, chapter and test used
         const subjectIds = new Set();
@@ -84,7 +92,7 @@ const getHistory = async (req, res) => {
                 return {
                     attemptId: a._id,
                     mode: a.mode,
-                    kind: MODE_LABELS[a.mode] || a.mode,
+                    kind: mode === "pyq" ? "Previous year paper" : MODE_LABELS[a.mode] || a.mode,
                     title,
                     date: a.submittedAt || a.startedAt,
                     score: r.score,

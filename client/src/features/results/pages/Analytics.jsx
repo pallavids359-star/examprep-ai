@@ -56,6 +56,7 @@ function Trend({ tests }) {
 const KINDS = [
   ["practice", "Practice", "Chapter practice sessions", "M4 19.5A2.5 2.5 0 016.5 17H20M4 19.5A2.5 2.5 0 006.5 22H20V2H6.5A2.5 2.5 0 004 4.5v15z"],
   ["mock", "Mock tests", "Full tests with a timer", "M12 7v5l3 2M12 3a9 9 0 100 18 9 9 0 000-18z"],
+  ["pyq", "PYQs", "Previous year papers", "M4 19.5V5a2 2 0 012-2h12v16H6a2 2 0 00-2 2zM4 19.5A2 2 0 006 21h12M8 7h6M8 11h6"],
   ["assignment", "Assignments", "Homework from your lecturers", "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2M9 14l2 2 4-4"],
 ];
 
@@ -64,7 +65,7 @@ const KINDS = [
 export function AnalyticsView({ examId, exam, historyUrl = "/progress/history", reviewLink = true, showHeader = true }) {
   // ?kind=practice|mock|assignment in the address, so Back from a result returns to the same list
   const [params, setParams] = useSearchParams();
-  const tab = ["practice", "mock", "assignment"].includes(params.get("kind")) ? params.get("kind") : null; // null = the three big buttons
+  const tab = ["practice", "mock", "pyq", "assignment"].includes(params.get("kind")) ? params.get("kind") : null; // null = the big buttons
   const setTab = (v) => setParams(v ? { kind: v } : {});
   const [data, setData] = useState({}); // tab -> tests
   const [open, setOpen] = useState(null);
@@ -77,7 +78,7 @@ export function AnalyticsView({ examId, exam, historyUrl = "/progress/history", 
     setData({});
     setOpen(null);
     setSubject("all");
-    ["practice", "mock", "assignment"].forEach((mode) =>
+    ["practice", "mock", "pyq", "assignment"].forEach((mode) =>
       api
         .get(historyUrl, { params: { examId, mode } })
         .then((res) => setData((d) => ({ ...d, [mode]: res.data.tests })))
@@ -155,7 +156,7 @@ export function AnalyticsView({ examId, exam, historyUrl = "/progress/history", 
     return { attempted, correct, avg, best, time, accuracy: attempted ? (correct / attempted) * 100 : 0, subjects, weakest };
   }, [tests]);
 
-  const kind = tab === "mock" ? "mock tests" : tab === "assignment" ? "assignments" : "practice tests";
+  const kind = tab === "mock" ? "mock tests" : tab === "pyq" ? "previous year papers" : tab === "assignment" ? "assignments" : "practice tests";
   const openTest = (tests || []).find((t) => t.attemptId === open) || null;
   const changeTab = (v) => {
     setTab(v);
@@ -170,7 +171,7 @@ export function AnalyticsView({ examId, exam, historyUrl = "/progress/history", 
       )}
 
       {!tab ? (
-        <div className={`${showHeader ? "mt-6" : ""} grid gap-4 md:grid-cols-3`}>
+        <div className={`${showHeader ? "mt-6" : ""} grid gap-4 md:grid-cols-2 xl:grid-cols-4`}>
           {KINDS.map(([k, title, sub, icon]) => (
             <button key={k} type="button" onClick={() => changeTab(k)} className="gp-card gp-card-hover group flex items-center gap-4 p-5 text-left md:flex-col md:items-start md:p-7">
               <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-b from-[#e5c372] to-[#b8862b] text-[#17140f] shadow-md">
@@ -226,8 +227,8 @@ export function AnalyticsView({ examId, exam, historyUrl = "/progress/history", 
           <EmptyBlock
             title={`No ${kind} ${subject === "all" ? "yet" : `with ${subject} yet`}`}
             text="Finish one and your marks, accuracy and weak chapters will appear here."
-            actionLabel={tab === "mock" ? "Take a mock test" : tab === "assignment" ? "Open assignments" : "Start practice"}
-            actionTo={tab === "mock" ? "/mock-tests" : tab === "assignment" ? "/assignments" : "/practice"}
+            actionLabel={tab === "mock" ? "Take a mock test" : tab === "pyq" ? "Open PYQs" : tab === "assignment" ? "Open assignments" : "Start practice"}
+            actionTo={tab === "mock" ? "/mock-tests" : tab === "pyq" ? "/pyqs" : tab === "assignment" ? "/assignments" : "/practice"}
           />
         </div>
       )}
@@ -252,7 +253,7 @@ const fullDay = (d) => new Date(d).toLocaleDateString("en-IN", { weekday: "short
 const timeOf = (d) => new Date(d).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 
 function SessionList({ tests, kind, onOpen }) {
-  const label = kind === "mock" ? "mock test" : kind === "assignment" ? "assignment" : "practice session";
+  const label = kind === "mock" ? "mock test" : kind === "pyq" ? "previous year paper" : kind === "assignment" ? "assignment" : "practice session";
   return (
     <section className="mt-6">
       <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
@@ -311,14 +312,14 @@ function SessionResult({ t, kind, onBack, reviewLink }) {
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </span>
-        All {kind === "mock" ? "mock tests" : kind === "assignment" ? "assignments" : "practice sessions"}
+        All {kind === "mock" ? "mock tests" : kind === "pyq" ? "previous year papers" : kind === "assignment" ? "assignments" : "practice sessions"}
       </button>
 
       <div className="mt-4 overflow-hidden rounded-3xl bg-[#17140f] text-white">
         <div className="flex flex-wrap items-center justify-between gap-6 p-6 md:p-8">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#e5c372]/80">
-              {kind === "mock" ? "Mock test" : kind === "assignment" ? "Assignment" : "Practice"} · {fullDay(t.date)}
+              {kind === "mock" ? "Mock test" : kind === "pyq" ? "PYQ" : kind === "assignment" ? "Assignment" : "Practice"} · {fullDay(t.date)}
             </p>
             <h2 className="mt-1 text-2xl font-extrabold md:text-3xl">{t.title}</h2>
             <p className="mt-2 text-sm text-white/60">{minutes(t.timeTakenSec)} taken · {total} questions</p>
